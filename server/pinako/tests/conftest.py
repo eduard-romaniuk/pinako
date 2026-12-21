@@ -22,6 +22,19 @@ _PG_ARGS = (
 )
 
 
+def _create_extensions(conn):
+    conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+    conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS fuzzystrmatch"))
+
+
+def recreate_schema(conn):
+    """Empty the database. The extensions live in the public schema, so
+    dropping it drops them too and later tests need them back."""
+    conn.execute(sa.text("DROP SCHEMA public CASCADE"))
+    conn.execute(sa.text("CREATE SCHEMA public"))
+    _create_extensions(conn)
+
+
 @pytest.fixture(scope="session")
 def _pg_server():
     with testing.postgresql.Postgresql(postgres_args=_PG_ARGS) as pg:
@@ -32,8 +45,7 @@ def _pg_server():
 def _pg_engine(_pg_server):
     engine = sa.create_engine(_pg_server.url())
     with engine.begin() as conn:
-        conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
-        conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS fuzzystrmatch"))
+        _create_extensions(conn)
     yield engine
     engine.dispose()
 
@@ -79,8 +91,7 @@ class _CommittingTestDB:
     def reset_db(self):
         self.session.close()
         with self._engine.connect() as conn:
-            conn.execute(sa.text("DROP SCHEMA public CASCADE"))
-            conn.execute(sa.text("CREATE SCHEMA public"))
+            recreate_schema(conn)
             conn.commit()
 
 
@@ -118,8 +129,7 @@ def postgresql_db(_pg_engine):
     finally:
         session.close()
         with _pg_engine.connect() as conn:
-            conn.execute(sa.text("DROP SCHEMA public CASCADE"))
-            conn.execute(sa.text("CREATE SCHEMA public"))
+            recreate_schema(conn)
             conn.commit()
 
 

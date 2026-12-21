@@ -1,11 +1,11 @@
 from unittest.mock import patch
 
 import pytest
-import sqlalchemy as sa
 import sqlalchemy.orm as sa_orm
 
 from pinako import db, model
 from pinako.func import snapshots
+from pinako.tests.conftest import recreate_schema
 
 
 @pytest.fixture(autouse=True)
@@ -22,8 +22,7 @@ def session(query_logger, _pg_engine):
     finally:
         session.close()
         with _pg_engine.connect() as conn:
-            conn.execute(sa.text("DROP SCHEMA public CASCADE"))
-            conn.execute(sa.text("CREATE SCHEMA public"))
+            recreate_schema(conn)
             conn.commit()
 
 
