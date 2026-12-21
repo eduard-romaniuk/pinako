@@ -1,0 +1,364 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  background: var(--stage);
+  color: var(--text);
+}
+
+/* the image area left of the rail */
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 40px 64px;
+}
+/* rail hidden: room on both sides for the corner timer, so the pose stays centred and clear of it */
+.stageWide {
+  padding: 40px 176px 104px;
+}
+
+.progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--border-soft);
+}
+.bar {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.1s linear;
+}
+.barWarn {
+  background: var(--accent-late);
+}
+.barBreak {
+  background: var(--ok);
+}
+
+.breakCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 40px 56px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  text-align: center;
+  color: var(--muted);
+}
+.breakCard svg {
+  color: var(--ok);
+}
+.breakCard h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.breakCard p {
+  margin: 0 0 var(--space-2);
+  max-width: 320px;
+  line-height: 1.5;
+}
+
+.pausedPill,
+.keys {
+  position: absolute;
+  bottom: var(--space-4);
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.keys {
+  left: var(--space-4);
+  /* plain text, so a narrow stage wraps it between words, not inside them */
+  max-width: calc(100% - 2 * var(--space-4));
+  box-sizing: border-box;
+  line-height: 1.9;
+  border-radius: var(--radius-lg);
+  /* it fades a few seconds after it last changed */
+  transition: opacity 0.6s ease;
+}
+.keysFaded {
+  opacity: 0;
+}
+.pausedPill {
+  top: 24px;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--text);
+}
+
+.rail {
+  flex: none;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  padding: 20px 16px 16px;
+  background: var(--sidebar);
+  overflow-y: auto;
+}
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.clock {
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--accent-text);
+}
+.clockWarn {
+  color: var(--accent-late);
+}
+
+/* With the rail hidden (Tab): the timer and the pose line over the stage's corner. */
+.corner {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  /* within the stage's side padding; long Memory or step lines wrap */
+  max-width: 160px;
+  text-align: right;
+  pointer-events: none;
+}
+.corner .clock {
+  font-size: 56px;
+}
+/* With the rail hidden: the session's name over the top-left corner */
+.title {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  max-width: 160px;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  pointer-events: none;
+}
+/* ...and previous / pause / next centred under the pose */
+.transport {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  background: var(--sidebar-foot);
+}
+.transport .control {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: none;
+}
+.transport .playPause {
+  width: 56px;
+  background: var(--primary);
+}
+/* the key hint sits above the transport bar */
+.stageWide .keys {
+  bottom: 96px;
+}
+.corner .where,
+.corner .phase {
+  margin-top: 0;
+}
+/* a slim tab on the right edge that brings the rail back */
+.showRail {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 20px;
+  height: 88px;
+  margin-top: -44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.showRail:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.where {
+  margin-top: calc(-1 * var(--space-2));
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.controls {
+  display: flex;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+}
+.control {
+  flex: 1;
+  height: 40px;
+  background: var(--surface-2);
+}
+.playPause {
+  flex: 1.4;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.playPause:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+.toggles {
+  display: flex;
+  gap: 6px;
+}
+.toggle {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.toggleOn {
+  color: var(--text);
+}
+.railEnd {
+  position: sticky;
+  bottom: -16px;
+  margin: auto -16px -16px;
+  padding: var(--space-2) 16px 16px;
+  background: var(--sidebar);
+}
+.stop {
+  width: 100%;
+  color: var(--danger);
+}
+
+.confirmBackdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--overlay);
+}
+.confirm {
+  width: 340px;
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.confirm h2 {
+  margin: 0 0 6px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.confirm p {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+}
+.confirmButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Memory training */
+.memoryProgress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  display: flex;
+  gap: 3px;
+}
+.memoryPart {
+  height: 100%;
+  background: var(--border-soft);
+}
+.barStudy {
+  background: var(--muted);
+}
+.clockStudy {
+  color: var(--muted);
+}
+.phase {
+  margin-top: calc(-1 * var(--space-3));
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.drawCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  color: var(--muted);
+}
+.drawCard h2 {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  color: var(--text);
+}
+.drawCard p {
+  margin: 0;
+  max-width: 340px;
+  line-height: 1.5;
+}
+.drawCard .drawTimes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--subtle);
+}
+.compareBar {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  font-size: var(--text-md);
+  color: var(--text);
+  white-space: nowrap;
+}

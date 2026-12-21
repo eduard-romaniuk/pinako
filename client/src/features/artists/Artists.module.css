@@ -1,0 +1,209 @@
+.find {
+  width: 280px;
+  max-width: 100%;
+}
+.sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--space-2);
+  --card-w: 100%;
+}
+/* Artist page header */
+.artist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--page-pad-top) var(--space-5) var(--space-2);
+}
+.artistBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+/* series and characters on the right, only when there are any */
+.artistBodySide {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
+}
+@media (max-width: 900px) {
+  .artistBodySide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  text-decoration: none;
+}
+.aka {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.about {
+  margin: var(--space-3) 0 0;
+  max-width: 68ch;
+  color: var(--text-2);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.linksBlock {
+  margin-top: var(--space-3);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.link a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 12px 0 10px;
+  color: var(--text-2);
+  text-decoration: none;
+}
+.link a:hover {
+  color: var(--text);
+}
+.link:has(.linkRemove) a {
+  padding-right: 4px;
+}
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+/* a link to a site without its own mark: a plain globe on a grey chip */
+.markPlain {
+  background: var(--active);
+  color: var(--text-2);
+}
+.linkRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 30px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--subtle);
+  cursor: pointer;
+}
+.linkRemove:hover:not(:disabled) {
+  color: var(--text);
+}
+.addLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.addLink:hover {
+  color: var(--text);
+  border-color: var(--subtle);
+}
+.linkForm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--primary);
+}
+.linkForm input {
+  width: min(320px, 50vw);
+  height: 26px;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.linkAdd {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.linkAdd:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+.linkAdd:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.linkError {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: var(--text-xs);
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.chip span {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}

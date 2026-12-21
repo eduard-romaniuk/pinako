@@ -1,0 +1,9 @@
+# Auto detect text files and perform LF normalization
+*       text=auto
+
+# Shell scripts require LF
+*.sh    text eol=lf
+
+# Scripts run inside Linux containers
+server/pinako-admin    text eol=lf
+server/gallery-dl      text eol=lf

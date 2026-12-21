@@ -1,0 +1,21 @@
+.row {
+  grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.3fr) 80px 96px;
+}
+.file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  row-gap: 6px;
+  column-gap: var(--space-3);
+  line-height: 1.5;
+}
+.settings dt {
+  color: var(--subtle);
+}
+.settings dd {
+  margin: 0;
+}

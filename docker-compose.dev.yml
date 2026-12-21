@@ -1,0 +1,98 @@
+## Docker Compose configuration for dev iteration
+##
+## Data is transient by using named vols.
+## Run: docker-compose -f ./docker-compose.dev.yml up
+services:
+
+  server:
+    build:
+      context: ./server
+      target: development
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      ## These should be the names of the dependent containers listed below,
+      ## or FQDNs/IP addresses if these services are running outside of Docker
+      POSTGRES_HOST: sql
+      ## Credentials for database:
+      POSTGRES_USER: ${POSTGRES_USER:-pinako}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ## Commented Values are Default:
+      #POSTGRES_DB: defaults to same as POSTGRES_USER
+      #POSTGRES_PORT: 5432
+      #LOG_SQL: 0 (1 for verbose SQL logs)
+      THREADS: ${THREADS:-4}
+    volumes:
+      - "data:/data"
+      - "gallery-dl:/gallery-dl"
+      - "./server/:/opt/app/"
+      ## local config overrides and secrets (gitignored)
+      - "./local/config.yaml:/opt/app/config.yaml"
+
+  ## Background jobs (import folder, auto-tagging, SauceNAO). Restart it after changing
+  ## worker code: docker compose -f docker-compose.dev.yml restart worker
+  worker:
+    build:
+      context: ./server
+      target: worker
+    depends_on:
+      - server
+    environment:
+      POSTGRES_HOST: sql
+      POSTGRES_USER: ${POSTGRES_USER:-pinako}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      BACKUP_HOST_PATH: ${MOUNT_BACKUP:-./backups}
+    volumes:
+      - "data:/data"
+      - "models:/models"
+      ## the watched import folder; set MOUNT_IMPORT in .env to use your own
+      ## (e.g. H:/media/art-inbox), otherwise ./import next to this file
+      - "${MOUNT_IMPORT:-./import}:/import"
+      - "./server/:/opt/app/"
+      ## local config overrides and secrets (gitignored)
+      - "./local/config.yaml:/opt/app/config.yaml"
+      ## automatic backups; set MOUNT_BACKUP in .env, otherwise ./backups
+      - "${MOUNT_BACKUP:-./backups}:/backup"
+      - "gallery-dl:/gallery-dl:ro"
+
+  client:
+    build:
+      context: ./client
+      additional_contexts:
+        extension: ./extension
+      target: release
+    depends_on:
+      - server
+    environment:
+      BACKEND_HOST: server
+    volumes:
+      - "data:/data:ro"
+    ports:
+      ## The web client; it also proxies /api to the server and serves /data.
+      ## For hot reload run `npm run dev` in client/ (port 5173), which
+      ## forwards /api and /data here.
+      - "${PORT:-8080}:80"
+
+  sql:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_USER"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pinako}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - "sql17:/var/lib/postgresql/data"
+
+volumes:
+  data:
+  ## PostgreSQL 17 data
+  sql17:
+  ## the tagger model (about 1.3 GB), kept between rebuilds
+  models:
+  ## gallery-dl updates and its config.json
+  gallery-dl:

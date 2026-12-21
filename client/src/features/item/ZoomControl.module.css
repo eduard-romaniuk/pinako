@@ -1,0 +1,52 @@
+.zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 3px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.slider {
+  width: 110px;
+}
+.percent {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 64px;
+  justify-content: flex-end;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.percent:hover,
+.open {
+  background: var(--hover);
+  color: var(--text);
+}
+.label {
+  flex: 1;
+}
+.key {
+  margin-left: var(--space-4);
+  color: var(--subtle);
+  font-size: var(--text-xs);
+}
+.on {
+  background: var(--active);
+  color: var(--text);
+}
+/* Narrow top bar: − / + and the percentage stay. */
+@container item-head (max-width: 1060px) {
+  .slider {
+    display: none;
+  }
+}

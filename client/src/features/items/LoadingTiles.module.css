@@ -1,0 +1,42 @@
+.grid {
+  display: grid;
+  gap: 8px;
+}
+.list {
+  display: grid;
+}
+.tile,
+.row {
+  background: var(--surface);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+.tile {
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+}
+.row {
+  background: none;
+}
+.row::before {
+  content: '';
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: 6px 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+@keyframes pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .row {
+    animation: none;
+  }
+}

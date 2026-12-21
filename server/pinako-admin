@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+
+"""
+Collection of CLI commands for an administrator to use
+"""
+
+import os
+import re
+from argparse import ArgumentParser
+from getpass import getpass
+from sys import stderr
+
+from pinako import config, db, errors, model
+from pinako.func import backups
+from pinako.func import colors as colorfuncs
+from pinako.func import items as itemfuncs
+from pinako.func import server_settings
+from pinako.func import users as userfuncs
+
+
+def reset_password(username: str) -> None:
+    user = userfuncs.get_user_by_name_or_email(username)
+
+    new_password = getpass("Enter new password for '%s': " % user.name)
+    check_password = getpass("Re-enter password: ")
+
+    if check_password != new_password:
+        raise errors.ValidationError("Passwords do not match")
+
+    userfuncs.update_user_password(user, new_password)
+    db.get_session().commit()
+    print("Sucessfully changed password for '%s'" % user.name)
+
+
+def reset_filenames() -> None:
+    regex = re.compile(r"(\d+)_[0-9a-f]{16}\.(\S+)")
+
+    def convert_to_new_filename(old_name: str) -> str:
+        matches = regex.match(old_name)
+        if not matches:
+            return None
+        item_id = int(matches.group(1))
+        item_ext = matches.group(2)
+        return "%d_%s.%s" % (
+            item_id,
+            itemfuncs.get_item_security_hash(item_id),
+            item_ext,
+        )
+
+    def rename_in_dir(dir: str) -> None:
+        for old_path in os.listdir(config.config["data_dir"] + dir):
+            new_path = convert_to_new_filename(old_path)
+            if not new_path:
+                continue
+            if old_path != new_path:
+                print("%s -> %s" % (dir + old_path, dir + new_path))
+                os.rename(
+                    config.config["data_dir"] + dir + old_path,
+                    config.config["data_dir"] + dir + new_path,
+                )
+
+    rename_in_dir("items/")
+    if os.path.isdir(config.config["data_dir"] + "previews/"):
+        rename_in_dir("previews/")
+    rename_in_dir("generated-thumbnails/")
+    large = config.config["data_dir"] + "generated-thumbnails/large/"
+    if os.path.isdir(large):
+        rename_in_dir("generated-thumbnails/large/")
+    rename_in_dir("items/custom-thumbnails/")
+
+
+def regenerate_thumbnails() -> None:
+    failed = []
+    all_items = db.session.query(model.Item).order_by(model.Item.item_id).all()
+    for i, item in enumerate(all_items, 1):
+        print(
+            "Generating thumbnail for item %d (%d of %d) ..."
+            % (item.item_id, i, len(all_items)),
+            end="\r",
+        )
+        try:
+            itemfuncs.generate_item_thumbnail(item)
+        except Exception:
+            failed.append(item.item_id)
+    print()
+    print("Regenerated %d thumbnail(s)." % (len(all_items) - len(failed)))
+    if failed:
+        print("Failed for items: %s" % ", ".join(map(str, failed)))
+
+
+def extract_colors(all_items: bool) -> None:
+    done, failed = colorfuncs.update_all_item_colors(
+        only_missing=not all_items
+    )
+    print("Extracted the colours of %d item(s)." % done)
+    if failed:
+        print("Failed for %d item(s); see the log above." % failed)
+
+
+def purge_trash() -> None:
+    count = itemfuncs.purge_trash()
+    db.session.commit()
+    print(
+        "Deleted %d item(s) that were in the Trash for more than %d days."
+        % (count, itemfuncs.get_trash_days())
+    )
+
+
+def update_gallery_dl(version: str) -> None:
+    from pinako.func import gallery_dl
+
+    print("Installing gallery-dl %s ..." % (version or "(newest)"))
+    gallery_dl.update(version or None)
+    status = gallery_dl.get_status()
+    print(
+        "gallery-dl %s is in use (%s)."
+        % (status["version"], status["installed"])
+    )
+
+
+def reset_settings(key: str) -> None:
+    if key and key not in server_settings.get_registry():
+        raise errors.ValidationError(
+            "%r isn't a setting that can be changed in the app. Use one of: %s"
+            % (key, ", ".join(sorted(server_settings.get_registry())))
+        )
+    count = server_settings.reset(key or None)
+    db.session.commit()
+    print(
+        "Removed %d setting(s) changed in the app; the config file's values "
+        "apply again." % count
+    )
+
+
+def backup_now() -> None:
+    backups.queue_now(None)
+    db.session.commit()
+    print(
+        "Backup queued; the worker starts it shortly. Settings → Backups "
+        "shows its progress."
+    )
+
+
+def main() -> None:
+    parser_top = ArgumentParser(
+        description="Collection of CLI commands for an administrator to use",
+        epilog="Look at README.md for more info",
+    )
+    parser = parser_top.add_mutually_exclusive_group(required=True)
+    parser.add_argument(
+        "--change-password",
+        metavar="<username>",
+        help="change the password of specified user",
+    )
+    parser.add_argument(
+        "--reset-filenames",
+        action="store_true",
+        help="reset and rename the content and thumbnail "
+        "filenames in case of a lost/changed secret key",
+    )
+    parser.add_argument(
+        "--regenerate-thumbnails",
+        action="store_true",
+        help="regenerate the thumbnails of all items, e.g. after changing "
+        "the thumbnail size",
+    )
+    parser.add_argument(
+        "--extract-colors",
+        action="store_true",
+        help="extract the dominant colours of items that don't have them "
+        "yet (add --all to redo every item)",
+    )
+    parser.add_argument(
+        "--purge-trash",
+        action="store_true",
+        help="delete items that have been in the Trash for longer than "
+        "trash_days (30 by default)",
+    )
+    parser_top.add_argument(
+        "--all",
+        action="store_true",
+        help="with --extract-colors: redo items that already have colours",
+    )
+    parser.add_argument(
+        "--update-gallery-dl",
+        nargs="?",
+        const="",
+        metavar="<version>",
+        help="install the newest (or the given) gallery-dl into the "
+        "gallery-dl folder; used for uploads from page URLs",
+    )
+    parser.add_argument(
+        "--reset-settings",
+        nargs="?",
+        const="",
+        metavar="<key>",
+        help="remove server settings changed in the app (all, or one key "
+        "such as autotag.thresholds) so the config file's values apply",
+    )
+    parser.add_argument(
+        "--backup-now",
+        action="store_true",
+        help="queue a backup into the backup folder now (see backup in "
+        "config.yaml)",
+    )
+    command = parser_top.parse_args()
+
+    try:
+        if command.reset_settings is None:
+            server_settings.sync()
+        if command.reset_settings is not None:
+            reset_settings(command.reset_settings)
+        elif command.change_password:
+            reset_password(command.change_password)
+        elif command.reset_filenames:
+            reset_filenames()
+        elif command.regenerate_thumbnails:
+            regenerate_thumbnails()
+        elif command.extract_colors:
+            extract_colors(command.all)
+        elif command.purge_trash:
+            purge_trash()
+        elif command.update_gallery_dl is not None:
+            update_gallery_dl(command.update_gallery_dl)
+        elif command.backup_now:
+            backup_now()
+    except errors.BaseError as e:
+        print(e, file=stderr)
+
+
+if __name__ == "__main__":
+    main()

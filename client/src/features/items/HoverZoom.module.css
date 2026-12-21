@@ -1,0 +1,45 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: color-mix(in srgb, #000 60%, transparent);
+  pointer-events: none;
+  animation: fade 0.12s ease-out;
+}
+.frame {
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 12px 40px #00000080;
+}
+.thumb,
+.full {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: var(--transparent-bg);
+}
+.full {
+  transition: opacity 0.15s;
+}
+.spinner {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop {
+    animation: none;
+  }
+}

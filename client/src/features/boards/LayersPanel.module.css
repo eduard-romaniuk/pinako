@@ -1,0 +1,200 @@
+.panel {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  top: 12px;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  box-sizing: border-box;
+  background: var(--sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-sm);
+}
+/* Beside the board: a full-height column that pushes the board instead of covering it. */
+.docked {
+  position: relative;
+  z-index: auto;
+  inset: auto;
+  flex: none;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title {
+  font-weight: 600;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+}
+.search:focus-within {
+  border-color: var(--primary);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  font: inherit;
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.empty {
+  margin: var(--space-3) 0;
+  text-align: center;
+  color: var(--muted);
+}
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-right: 4px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  cursor: default;
+  user-select: none;
+}
+.row:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.selected,
+.selected:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+}
+.dim .name,
+.dim .thumb,
+.dim .glyph {
+  opacity: 0.45;
+}
+.chevron {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.thumb {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rename {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  outline: 0;
+}
+/* lock and eye show on hover, or when they are on */
+.toggles {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.row:hover .toggle,
+.toggle.on {
+  opacity: 1;
+}
+.toggle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.toggle.on {
+  color: var(--text);
+}
+.toggle.inherited {
+  opacity: 0.5;
+}
+/* where a dragged row would land */
+.drop_above::before,
+.drop_below::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 4px;
+  height: 2px;
+  background: var(--primary);
+  border-radius: 1px;
+}
+.drop_above::before {
+  top: -1px;
+}
+.drop_below::after {
+  bottom: -1px;
+}
+.drop_into {
+  outline: 1.5px solid var(--primary);
+  outline-offset: -1.5px;
+}

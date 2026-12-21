@@ -1,0 +1,252 @@
+/* ---- the layer over the image ---- */
+
+.layer {
+  position: absolute;
+  inset: 0;
+}
+.surface {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+  overflow: hidden;
+}
+.surfaceEraser {
+  cursor: none;
+}
+.canvas,
+.measures {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.eraserRing {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #00000099;
+  pointer-events: none;
+}
+.measureLabel {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.25em 0.65em;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: #141518e0;
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* ---- the rail section ---- */
+
+.rail button:disabled,
+.rail input:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+.railHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.railHead > :last-child {
+  margin-left: auto;
+}
+.penRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.colourSquare {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 2px var(--sidebar);
+  cursor: pointer;
+}
+.colourSquare:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.stroke {
+  flex: 1;
+  min-width: 0;
+}
+.actions {
+  display: flex;
+  gap: 6px;
+}
+.action {
+  width: 34px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.export {
+  flex: 1;
+  gap: 6px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+.action:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* the unit, at the top left of the image */
+.unitPill {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 9px;
+  border-radius: var(--radius-chip);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.unitPill button {
+  display: inline-flex;
+  padding: 2px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.unitPill button:hover {
+  background: color-mix(in srgb, var(--on-primary) 20%, transparent);
+}
+.unitRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.unitRow strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.measureLabelButton {
+  border: none;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  z-index: 1;
+}
+.measureLabelButton:hover {
+  outline: 1px solid var(--focus);
+}
+.proportionLabel {
+  font-size: 11px;
+  font-weight: 600;
+  paint-order: stroke;
+}
+
+/* ---- the ruler settings panel ---- */
+
+.rulerPanel {
+  position: fixed;
+  z-index: 85;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.rulerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.rulerClose {
+  display: inline-flex;
+  padding: 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rulerClose:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.rulerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.colourSquareSm {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.proportions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.rulerFoot {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* a segmented control as wide as the panel, its options sharing the width */
+.fill > [role='group'] {
+  display: flex;
+}
+.fill > [role='group'] > button {
+  flex: 1;
+}

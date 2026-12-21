@@ -1,0 +1,75 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--radius-chip);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.chip:hover {
+  background: var(--raised);
+}
+/* A rule shown, not edited (a smart folder before Edit rules). */
+.fixed {
+  padding-right: 10px;
+}
+.fixed:hover {
+  background: var(--surface);
+}
+/* An excluded filter: same look as an excluded chip in the Filters panel. */
+.excluded {
+  background: var(--exclude-soft);
+  border-color: var(--exclude);
+  color: var(--exclude);
+}
+.excluded:hover {
+  background: var(--exclude-soft);
+  filter: brightness(1.15);
+}
+.clear {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.clear:hover {
+  color: var(--text);
+}
+.save {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-chip);
+  border: 1px dashed var(--border-strong);
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.save:hover {
+  color: var(--text);
+}
+.saveForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 240px;
+}
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--swatch-edge);
+}
+.minus {
+  margin-right: -2px;
+}

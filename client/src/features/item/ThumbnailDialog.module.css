@@ -1,0 +1,144 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--overlay);
+}
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 100%);
+  height: min(640px, 100%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  outline: none;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+}
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-5);
+  padding: 0 var(--space-5);
+}
+.stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  overflow: hidden;
+}
+/* Sized by the image, so the box can be placed in its pixels. */
+.frame {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  max-height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(min(640px, 100vh - 32px) - 160px);
+  object-fit: contain;
+  background: var(--transparent-bg);
+}
+.box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--focus);
+  /* Dims the rest of the image. */
+  box-shadow: 0 0 0 9999px #000000a0;
+  cursor: move;
+  background:
+    linear-gradient(#ffffff33, #ffffff33) 33.33% 0 / 1px 100% no-repeat,
+    linear-gradient(#ffffff33, #ffffff33) 66.66% 0 / 1px 100% no-repeat,
+    linear-gradient(#ffffff33, #ffffff33) 0 33.33% / 100% 1px no-repeat,
+    linear-gradient(#ffffff33, #ffffff33) 0 66.66% / 100% 1px no-repeat;
+}
+.handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--primary);
+  border-radius: 3px;
+  background: #fff;
+}
+.nw {
+  left: -7px;
+  top: -7px;
+  cursor: nwse-resize;
+}
+.ne {
+  right: -7px;
+  top: -7px;
+  cursor: nesw-resize;
+}
+.sw {
+  left: -7px;
+  bottom: -7px;
+  cursor: nesw-resize;
+}
+.se {
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize;
+}
+.side {
+  width: 230px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-y: auto;
+}
+.label {
+  color: var(--subtle);
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.preview {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--transparent-bg);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+}
+.grow {
+  flex: 1;
+}
+.error {
+  color: var(--danger);
+  font-size: var(--text-md);
+}

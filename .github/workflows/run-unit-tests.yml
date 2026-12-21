@@ -1,0 +1,119 @@
+name: Run unit tests
+on: [push, pull_request]
+jobs:
+  lint-server:
+    name: Lint server/ with ruff
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Run ruff
+        run: pipx run ruff==0.16.9 check server/pinako server/pinako-admin
+
+  test-server:
+    name: Run pytest for server/
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build test container
+        run: >
+          docker buildx build --load
+          --platform linux/amd64 --target testing
+          -t test_container
+          ./server
+
+      - name: Run unit tests
+        run: >
+          docker run --rm -t test_container
+          --color=no
+          --cov-report=term-missing:skip-covered
+          --cov=pinako
+          pinako/
+
+  build-worker:
+    name: Build the worker image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build worker image
+        run: >
+          docker buildx build --load
+          --platform linux/amd64 --target worker
+          -t worker_container
+          ./server
+
+      - name: Check the worker's imports
+        run: >
+          docker run --rm --entrypoint python3
+          -e TEST_ENVIRONMENT=true
+          worker_container
+          -c "import onnxruntime, pinako.worker.tagger, pinako.worker.saucenao; print(onnxruntime.__version__)"
+
+  test-client:
+    name: Type check, test and build client/
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  test-extension:
+    name: Type check, test and build extension/
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            extension/package-lock.json
+
+      # the extension imports the client's design tokens and helpers
+      - run: npm ci --no-audit --no-fund
+        working-directory: client
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  build-client-image:
+    name: Build client image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build release image
+        run: docker build --target release --build-context extension=./extension -t pinako-client ./client

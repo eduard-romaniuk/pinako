@@ -1,0 +1,355 @@
+/* ---- the image on the stage ---- */
+
+/* fills the stage's padded area; the frame is fitted inside it */
+.fit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+.frame {
+  position: relative;
+  flex: none;
+}
+.image,
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+/* the light table: a see-through white layer to trace on */
+.lightTable {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  pointer-events: none;
+}
+.grid,
+.guides {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.guide {
+  pointer-events: auto;
+}
+.guideX {
+  cursor: ew-resize;
+}
+.guideY {
+  cursor: ns-resize;
+}
+.guideHit {
+  stroke: transparent;
+  stroke-width: 12;
+}
+.guideLine {
+  stroke: var(--accent-text);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.guideHandle {
+  fill: var(--accent-text);
+}
+.guideOff {
+  opacity: 0.35;
+}
+
+/* ---- the rail sections ---- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+.section:last-of-type {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 22px;
+}
+.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.fold:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.chevron {
+  color: var(--subtle);
+  transition: transform 0.15s;
+}
+.chevronShut {
+  transform: rotate(-90deg);
+}
+.sectionLabel,
+.panelLabel {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+.fold .sectionLabel {
+  color: var(--text);
+}
+.sectionActions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.headButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--subtle);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.headButton:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.headKey {
+  font: 9px var(--font-mono);
+  color: var(--subtle);
+}
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.buttons3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+/* a small heading across a tool grid */
+.divider {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.tool {
+  position: relative;
+  height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.tool:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.tool:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.toolOn,
+.toolOn:hover {
+  background: var(--active);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.toolKey {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font: 9px var(--font-mono);
+  color: var(--subtle);
+}
+
+/* ---- the settings of the tools that are on, under the tools ---- */
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip:hover {
+  color: var(--text);
+}
+.chipOn,
+.chipOn:hover {
+  background: var(--active);
+  color: var(--text);
+}
+.muted {
+  color: var(--muted);
+}
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.slider input {
+  width: 100%;
+  margin: 0;
+}
+.sliderHead,
+.colourRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.value {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.counts {
+  display: flex;
+  gap: var(--space-3);
+}
+.count {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.count input {
+  width: 52px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.dots {
+  display: flex;
+  gap: 8px;
+}
+.dot {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.dot[aria-pressed='true'] {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.dot_white {
+  background: #ffffff;
+}
+.dot_black {
+  background: #000000;
+}
+.dot_accent {
+  background: var(--accent);
+}
+.guideButtons {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: calc(-1 * var(--space-1));
+}
+.hint {
+  margin: calc(-1 * var(--space-1)) 0 0;
+  font-size: var(--text-sm);
+  color: var(--subtle);
+  line-height: 1.4;
+}
+
+/* Drawing from memory: a box in the image's place, at least big enough for its text. */
+.cover {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 380px);
+  height: max(100%, 280px);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  visibility: visible;
+}

@@ -1,0 +1,87 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  margin: 0 -8px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--radius-sm);
+}
+.row:hover,
+.row:focus-within {
+  background: var(--surface);
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  color: var(--text-2);
+}
+a.text {
+  color: var(--text);
+  text-decoration: none;
+}
+a.text:hover {
+  text-decoration: underline;
+}
+/* Always takes its space, so showing it moves nothing. */
+.buttons {
+  display: flex;
+  flex: none;
+  opacity: 0;
+}
+.row:hover .buttons,
+.row:focus-within .buttons {
+  opacity: 1;
+}
+@media (hover: none) {
+  .buttons {
+    opacity: 1;
+  }
+}
+.add {
+  align-self: flex-start;
+  margin-left: -8px;
+}
+.fieldWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0;
+}
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--focus);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  resize: none;
+  field-sizing: content;
+}
+.field:focus {
+  outline: none;
+}
+.hint {
+  color: var(--subtle);
+  font-size: var(--text-xs);
+}
+.error {
+  color: var(--danger);
+  font-size: var(--text-xs);
+}

@@ -1,0 +1,15 @@
+.fade {
+  opacity: 0;
+  transition: opacity var(--fade-in) ease-out;
+}
+.fade[data-loaded] {
+  opacity: 1;
+}
+.fade[data-instant] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade {
+    transition: none;
+  }
+}

@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+
+"""Run the gallery-dl that Pinako uses, with Pinako's options and the
+config.json in the gallery-dl folder, e.g. to log in to a site:
+
+    docker compose exec server ./gallery-dl oauth:pixiv
+    docker compose exec server ./gallery-dl --list-extractors
+"""
+
+import os
+import sys
+
+from pinako.func import gallery_dl
+
+argv, env = gallery_dl.command(sys.argv[1:])
+os.execve(argv[0], argv, env)

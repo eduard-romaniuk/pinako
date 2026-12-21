@@ -1,0 +1,107 @@
+.percent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.thresholds,
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+.limitRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.limitLabel {
+  min-width: 120px;
+  font-weight: 500;
+}
+.bandRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.band {
+  display: flex;
+  width: 300px;
+  height: 8px;
+  border-radius: var(--radius-chip);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-left: 6px;
+}
+.dropped {
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.review {
+  background: color-mix(in srgb, var(--warn) 55%, transparent);
+}
+.added {
+  background: color-mix(in srgb, var(--ok) 55%, transparent);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.table th {
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.table td {
+  padding: 4px 8px;
+  border-top: 1px solid var(--border-soft);
+}
+.right {
+  text-align: right;
+}
+.addSelect {
+  align-self: flex-start;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--active);
+  font-size: var(--text-sm);
+}
+.categoryChip {
+  border-color: var(--primary);
+  background: var(--active);
+  color: var(--text);
+  font-family: inherit;
+}
+.warnChip {
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+.keySet {
+  color: var(--ok);
+}

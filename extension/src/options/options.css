@@ -1,0 +1,37 @@
+body {
+  background: var(--bg);
+}
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 64px 16px;
+}
+
+.card {
+  width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+
+.card .body {
+  padding: 20px;
+  gap: 14px;
+}
+
+.field-hint {
+  margin-top: 5px;
+}
+
+.rows {
+  gap: 18px;
+}
+
+.asked {
+  outline: 1px solid var(--warn-border);
+  outline-offset: 8px;
+  border-radius: var(--radius-md);
+}

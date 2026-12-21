@@ -1,0 +1,219 @@
+.list,
+.reviewList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 2px 0 5px;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.tag:hover {
+  background: var(--surface-2);
+}
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.name:hover {
+  text-decoration: underline;
+}
+
+/* Always take up room, so showing them on hover moves nothing. */
+.act {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.tag:hover .act,
+.act:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .act {
+    opacity: 1;
+  }
+}
+.ok:hover {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.no:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Artists, series and characters */
+.row {
+  display: flex;
+  gap: var(--space-1);
+}
+.rowLabel {
+  flex: 0 0 68px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 24px;
+}
+.row .name {
+  font-weight: 500;
+}
+
+/* Tags waiting for review */
+.review {
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.reviewHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+}
+.reviewHead h3 {
+  flex: 1;
+  margin: 0;
+  color: var(--warn);
+  font-size: inherit;
+  font-weight: 600;
+}
+.reviewHead button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.reviewHead button:hover {
+  text-decoration: underline;
+}
+.reviewList {
+  gap: 6px;
+}
+.reviewTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 1px 2px 1px 7px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.reviewTag .name {
+  margin-right: 3px;
+}
+.reviewTag button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.reviewTag .ok:hover {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.reviewTag .no:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* General categories and Meta */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.groupHead {
+  margin: 0;
+}
+.groupHead button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 24px;
+  padding: 0 5px 0 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.groupHead button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.groupBody {
+  padding-left: 12px;
+}
+.chevron {
+  flex: none;
+  transition: transform 120ms ease;
+}
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+/* Several items */
+.partial .name {
+  opacity: 0.55;
+}
+.unconfirmed {
+  border: 1px dashed var(--border-strong);
+}
+.badge {
+  flex: none;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}

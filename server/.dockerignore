@@ -1,0 +1,14 @@
+# Linter configs
+pyproject.toml
+
+# Python requirements files
+requirements.txt
+dev-requirements.txt
+
+# Docker build files
+Dockerfile
+.dockerignore
+hooks/
+
+# User configured config file
+config.yaml

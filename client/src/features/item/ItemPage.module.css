@@ -1,0 +1,325 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  height: 100vh;
+  min-width: 0;
+}
+.pageFull {
+  grid-template-columns: minmax(0, 1fr);
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.head {
+  container: item-head / inline-size;
+  display: flex;
+  /* One row: narrower bars fold the view controls into a menu instead. */
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5);
+  min-height: 52px;
+  background: var(--bg-bar);
+  flex: none;
+}
+.back {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--text);
+}
+.title {
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+.position {
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+.arrows {
+  display: flex;
+  gap: 2px;
+}
+.spacer {
+  flex: 1;
+}
+.center {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  padding: var(--space-8);
+}
+/* On a phone the inspector sits under the image. */
+.details {
+  padding: var(--space-4);
+  background: var(--sidebar);
+}
+.head > * {
+  flex-shrink: 0;
+}
+.head > .title {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fitInline {
+  display: contents;
+}
+@container item-head (max-width: 900px) {
+  .fitInline {
+    display: none;
+  }
+}
+@container item-head (max-width: 760px) {
+  .position {
+    display: none;
+  }
+}
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+/* Shared details: name and collapsible sections */
+.detailsStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.name {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text);
+  /* One line: MiddleEllipsis cuts long names in the middle. */
+  min-width: 0;
+}
+h2.name {
+  margin: 0;
+}
+.nameGenerated {
+  color: var(--subtle);
+}
+input.nameGenerated {
+  color: var(--text);
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-2);
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.sectionToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.sectionToggle:hover {
+  color: var(--text);
+}
+.sectionToggle :global(.section-label) {
+  color: inherit;
+}
+.chevron {
+  transition: transform 120ms ease;
+}
+.chevronOpen {
+  transform: rotate(90deg);
+}
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-2);
+}
+/* Details */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.blockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+.folderChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.folderChip,
+.inboxChip,
+.addChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-chip);
+  font-size: var(--text-sm);
+}
+.folderChip {
+  background: var(--surface-2);
+}
+.folderChip a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+  text-decoration: none;
+}
+.folderChip button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.folderChip button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.inboxChip {
+  background: var(--active);
+  color: var(--text);
+  text-decoration: none;
+}
+.addChip {
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.addChip:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+.info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.info dt {
+  color: var(--muted);
+}
+.info dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.linkRow,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  /* no item: the message stays centred in the window */
+  .page:has(.center) {
+    height: 100vh;
+  }
+  .details {
+    border-top: 1px solid var(--border-soft);
+  }
+}
+.iconLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.iconLink:hover {
+  background: var(--raised);
+}
+.dangerIcon:not(:disabled) {
+  color: var(--danger);
+}
+.actionError {
+  color: var(--danger);
+  font-size: var(--text-xs);
+}
+
+.autotagPending {
+  color: var(--text);
+  border-color: var(--primary);
+  background: var(--active);
+}
+.autotagPending:disabled {
+  opacity: 1;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The notes toggle shows the count next to its icon. */
+.notesToggle {
+  width: auto;
+  gap: 4px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,112 @@
+## Docker Compose configuration for running Pinako (see doc/INSTALL.md)
+##
+## `docker compose pull` gets the published images; `docker compose build`
+## builds them from this checkout instead. Settings come from .env
+## (template: doc/example.env); only POSTGRES_PASSWORD has to be set.
+services:
+
+  server:
+    image: ghcr.io/eduard-romaniuk/pinako-server:latest
+    build:
+      context: ./server
+      target: release
+    restart: unless-stopped
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      ## These should be the names of the dependent containers listed below,
+      ## or FQDNs/IP addresses if these services are running outside of Docker
+      POSTGRES_HOST: sql
+      ## Credentials for database:
+      POSTGRES_USER: ${POSTGRES_USER:-pinako}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ## Commented Values are Default:
+      #POSTGRES_DB: defaults to same as POSTGRES_USER
+      #POSTGRES_PORT: 5432
+      #LOG_SQL: 0 (1 for verbose SQL logs)
+      THREADS: ${THREADS:-4}
+    volumes:
+      - "${MOUNT_DATA:-data}:/data"
+      ## your config overrides and secrets; create it from
+      ## server/config.yaml.dist before the first start
+      - "./local/config.yaml:/opt/app/config.yaml"
+      ## gallery-dl updates and its config.json (site logins), kept
+      ## between releases
+      - "${MOUNT_GALLERY_DL:-gallery-dl}:/gallery-dl"
+
+  ## Background jobs: watched import folder, auto-tagging (WD tagger),
+  ## SauceNAO lookups and backups.
+  ## Needs about 3 GB of RAM; downloads the tagger model (about 1.3 GB)
+  ## on first start. Optional: `docker compose up -d client` starts
+  ## everything except the worker.
+  worker:
+    image: ghcr.io/eduard-romaniuk/pinako-worker:latest
+    build:
+      context: ./server
+      target: worker
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      POSTGRES_HOST: sql
+      POSTGRES_USER: ${POSTGRES_USER:-pinako}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ## shown in Settings → Backups
+      BACKUP_HOST_PATH: ${MOUNT_BACKUP:-./backups}
+    volumes:
+      - "${MOUNT_DATA:-data}:/data"
+      - "${MOUNT_MODELS:-models}:/models"
+      ## the watched import folder: images dropped here land in the Inbox
+      ## and are deleted from the folder once stored (see import_folder in
+      ## config.yaml); the worker needs write access to it. Without
+      ## MOUNT_IMPORT it is ./import next to this file.
+      - "${MOUNT_IMPORT:-./import}:/import"
+      - "./local/config.yaml:/opt/app/config.yaml"
+      ## automatic backups (Settings → Backups) go here; put MOUNT_BACKUP
+      ## on another disk (a USB disk, a shared folder). Without it they go
+      ## to ./backups next to this file.
+      - "${MOUNT_BACKUP:-./backups}:/backup"
+      ## so backups include gallery-dl's config.json
+      - "${MOUNT_GALLERY_DL:-gallery-dl}:/gallery-dl:ro"
+
+  client:
+    image: ghcr.io/eduard-romaniuk/pinako-client:latest
+    build:
+      context: ./client
+      additional_contexts:
+        extension: ./extension
+      target: release
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      BACKEND_HOST: server
+    volumes:
+      - "${MOUNT_DATA:-data}:/data:ro"
+    ports:
+      - "${PORT:-8080}:80"
+
+  sql:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_USER"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pinako}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - "${MOUNT_SQL:-sql}:/var/lib/postgresql/data"
+
+## Docker keeps the data in these volumes unless the matching MOUNT_... value
+## is set in .env. A MOUNT_... value has to be a path starting with / or ./
+## to use a folder on the host; MOUNT_DATA, MOUNT_MODELS and MOUNT_GALLERY_DL
+## folders must be writable by user id 1000.
+volumes:
+  data:
+  sql:
+  models:
+  gallery-dl:

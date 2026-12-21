@@ -1,0 +1,232 @@
+.wrap {
+  position: relative;
+  width: 100%;
+}
+.tile {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+  /* --placeholder is the image's dominant colour, set per tile */
+  background-color: var(--placeholder, var(--surface));
+}
+/* The tile's colour is only a loading placeholder; with the None
+   background, transparent parts show the page behind it. It goes once the
+   thumbnail has faded in. */
+.tile:has(> img[data-loaded]),
+.thumb:has(> img[data-loaded]) {
+  background-color: transparent;
+  transition: background-color 0s var(--fade-in);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile:has(> img[data-loaded]),
+  .thumb:has(> img[data-loaded]) {
+    transition: none;
+  }
+}
+.tile img {
+  background: var(--transparent-bg);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.link {
+  position: absolute;
+  inset: 0;
+}
+.link:focus-visible {
+  outline-offset: -3px;
+}
+.selected {
+  outline: var(--select-w) solid var(--accent);
+  outline-offset: calc(-1 * var(--select-w));
+}
+.zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #ffffffcc;
+  background: #00000055;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tile:hover .zoom {
+  opacity: 1;
+}
+.zoom:hover {
+  background: #000000aa;
+}
+@media (hover: none) {
+  .zoom {
+    display: none;
+  }
+}
+.sentinel {
+  height: 1px;
+}
+.more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6);
+}
+.area {
+  min-height: 60vh;
+  user-select: none;
+}
+.band {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  pointer-events: none;
+}
+/* The large thumbnail fades in over the small one. */
+.tile img.large {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.tile img.largeOn {
+  opacity: 1;
+}
+
+/* the format of a drawing program's file */
+.badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--bg-sunken) 80%, transparent);
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* List layout: one row per item under a sticky header. */
+.listHead {
+  position: sticky;
+  top: var(--toolbar-h, 0px);
+  z-index: 4;
+  display: grid;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--muted);
+}
+.headCell {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  text-align: left;
+}
+.sortable {
+  cursor: pointer;
+}
+.sortable:hover {
+  color: var(--text);
+}
+.sorted {
+  color: var(--text);
+}
+.sortArrow {
+  color: var(--text);
+  flex: none;
+}
+.right {
+  justify-content: flex-end;
+  text-align: right;
+}
+.row {
+  position: absolute;
+  border-bottom: 1px solid var(--border-soft);
+}
+.row:hover {
+  background: var(--surface-2);
+}
+.row.selected {
+  outline: none;
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 var(--accent);
+}
+.rowLink {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 12px;
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 13px;
+}
+.rowLink:hover {
+  text-decoration: none;
+}
+.rowLink:focus-visible {
+  outline-offset: -2px;
+}
+.cellText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cellText.right {
+  display: block;
+}
+.nameCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.thumb {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background-color: var(--placeholder, var(--surface));
+}
+.thumb img {
+  background: var(--transparent-bg);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.name {
+  color: var(--text);
+}
+.dim {
+  color: var(--subtle);
+}

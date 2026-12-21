@@ -1,0 +1,29 @@
+.tile {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--subtle);
+  background: var(--surface);
+}
+.full {
+  max-width: 420px;
+  margin: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--muted);
+}
+.full strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.full p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}

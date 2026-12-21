@@ -1,0 +1,107 @@
+/* Width comes from --card-w on the card or a parent. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: var(--card-w, 180px);
+  min-width: 0;
+  padding: 10px 10px 12px;
+  box-sizing: border-box;
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  text-decoration: none;
+  transition: background 0.12s;
+}
+.card:hover,
+.card:focus-visible,
+.active {
+  background: var(--surface);
+  text-decoration: none;
+}
+.active {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.stack {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  transition: transform 0.15s;
+}
+.card:hover .stack {
+  transform: translateY(-2px);
+}
+.layer {
+  position: absolute;
+  inset: 8px 10px 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  /* --placeholder is the image's dominant colour while it loads */
+  background-color: var(--placeholder, var(--transparent-bg-opaque));
+  box-shadow: 0 4px 14px #00000059;
+}
+.layer:has(> img[data-loaded]) {
+  background-color: var(--transparent-bg-opaque);
+  transition: background-color 0s var(--fade-in);
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer:has(> img[data-loaded]) {
+    transition: none;
+  }
+}
+.layer img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.layer1 {
+  transform: translate(9px, -6px) rotate(5deg);
+  filter: brightness(0.75);
+}
+.layer2 {
+  transform: translate(-8px, -5px) rotate(-5deg);
+  filter: brightness(0.6);
+}
+.empty {
+  position: absolute;
+  inset: 8px 10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background: var(--sidebar);
+  color: var(--subtle);
+}
+.loading {
+  border-style: solid;
+  border-color: var(--border-soft);
+  background: var(--surface-2);
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 2px;
+  min-width: 0;
+}
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.detail {
+  color: var(--subtle);
+  font-size: var(--text-sm);
+}

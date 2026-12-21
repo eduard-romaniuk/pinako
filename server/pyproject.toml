@@ -1,0 +1,19 @@
+[tool.ruff]
+line-length = 79
+extend-exclude = ["pinako/migrations"]
+
+[tool.ruff.lint]
+# pyflakes and pycodestyle, plus: errors raised in `except` keep their cause
+# (B904), and util.utcnow() instead of the deprecated datetime.utcnow()
+select = ["E", "F", "W", "B904", "DTZ003"]
+ignore = [
+    # long lines and spacing around slices are fine
+    "E203",
+    "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# imported so that their routes, hooks and models register
+"pinako/**/__init__.py" = ["F401"]
+"pinako/facade.py" = ["F401"]
+"pinako/tests/**" = ["DTZ003", "E712"]

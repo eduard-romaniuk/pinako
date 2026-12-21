@@ -1,0 +1,20 @@
+# User-specific configuration
+config.yaml
+.env
+
+# Server Development Artifacts
+.coverage
+.cache
+server/**/lib/
+server/**/bin/
+server/**/pyvenv.cfg
+__pycache__/
+
+# Default watched import folder in dev
+/import/
+
+# Default backup folder (MOUNT_BACKUP)
+/backups/
+
+# Local-only files (see CLAUDE.md)
+/local/

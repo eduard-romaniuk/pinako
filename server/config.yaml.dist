@@ -1,0 +1,330 @@
+# rather than editing this file, it is strongly suggested to create config.yaml
+# and override only what you need.
+#
+# Settings marked "also in Settings → ..." can be changed by administrators
+# in the app too. A value changed there wins over this file until it is
+# reset (Reset in Settings, or pinako-admin --reset-settings [key]).
+
+# shown in the website title and on the sign-in page
+# (also in Settings → General)
+name: Pinako
+# full url to the homepage of this Pinako site, with no trailing slash;
+# password reset e-mails link to it, so they aren't sent while it is empty
+domain: # example: http://example.com
+# used to salt the users' password hashes and generate filenames for static
+# content: set it to a long random string before the first start (the server
+# refuses to start with this default) and never change it afterwards
+secret: change
+
+# Delete thumbnails and source files on item delete
+# Original functionality is no, to mitigate the impacts of admins going
+# on unchecked item purges.
+delete_source_files: no
+
+# deleted items stay in the Trash (restorable) for this many days, then
+# get deleted for good (also in Settings → Library)
+trash_days: 30
+
+# downloads of single items and zip exports
+downloads:
+    # file name for downloaded items, without the extension (also in
+    # Settings → Import & downloads). {artist} and
+    # {meta} hold up to two tag names of that type, joined with "+";
+    # {character} and {series} hold one; {id} is the item id. An empty field is left out
+    # together with one separator next to it, e.g. an item with no character
+    # tag gets "hiro_sato_123.png".
+    name_format: "{artist}_{character}_{id}"
+    # most items one zip export can hold
+    max_zip_items: 5000
+
+thumbnails:
+    avatar_width: 300
+    avatar_height: 300
+    # the shorter side of item thumbnails, and of the sharper ones that
+    # large tiles and high-DPI screens load; run
+    # pinako-admin --regenerate-thumbnails after changing them
+    item_size: 600
+    item_large_size: 1200
+
+# settings used to download files from the web on behalf of the api users
+user_agent:
+max_dl_filesize: 25.0E+6 # maximum filesize limit in bytes
+
+# allow items to be uploaded even if some image processing errors occur
+# (also in Settings → General)
+allow_broken_uploads: false
+
+# used to send password reset e-mails
+smtp:
+    host: # example: localhost
+    port: # example: 25
+    user: # example: bot
+    pass: # example: groovy123
+    from: # example: noreply@example.com
+    # if host (or domain above) is left empty the forgot password screen
+    # can't send links,
+    # in which case fill contact_email so that people know who to ask for
+    # a new password
+
+# how long a password reset link works, in seconds
+password_reset_expiry: 3600
+
+# meant for manual password reset procedures (also in Settings → General)
+contact_email: # example: bob@example.com
+
+tag_name_regex: ^\S+$
+tag_category_name_regex: ^[^\s%+#/]+$
+
+# don't make these more restrictive unless you want to annoy people; if you do
+# customize them, make sure to update the instructions in the registration form
+# template as well.
+password_regex: '^.{5,}$'
+user_name_regex: '^[a-zA-Z0-9_-]{1,32}$'
+
+# webhooks to call when events occur (such as item/tag/user/etc. changes)
+# the listed urls will be called with a HTTP POST request with a payload
+# containing a snapshot resource as JSON. See doc/API.md for details
+# (also in Settings → General)
+webhooks:
+    # - https://api.example.com/webhooks/
+
+# built-in auto-tagging, done by the worker container (see doc/INSTALL.md)
+# thresholds, category_thresholds, allow, block and aliases are also in
+# Settings → Auto-tagging; the model settings need a worker restart and stay
+# here.
+autotag:
+    # the WD tagger: downloaded from Hugging Face into model_dir on the
+    # worker's first start (about 1.3 GB)
+    model_repo: SmilingWolf/wd-eva02-large-tagger-v3
+    model_dir: /models
+    # CPU threads for the tagger; 0 lets ONNX Runtime decide
+    threads: 0
+    # per tag type: tags under "min" are dropped, tags from "min" up to
+    # "confirm" are added as unconfirmed (dashed, for review), the rest
+    # are added as normal tags. Confidence goes from 0 to 1.
+    thresholds:
+        general: {min: 0.35, confirm: 0.6}
+        character: {min: 0.75, confirm: 0.9}
+    # optional overrides per General category, e.g.
+    #   Clothing: {min: 0.4, confirm: 0.7}
+    category_thresholds: {}
+    # only these tags or categories (empty: everything)
+    allow: []
+    # never these tags or categories, e.g. [simple_background, Background]
+    block: []
+    # rename tags the tagger outputs, e.g. {1girl: solo_female}
+    aliases: {}
+
+# watched import folder, done by the worker container: images dropped into
+# this folder (subfolders too) are added to the Inbox, then deleted from it.
+# Mount your folder into the worker at this path (MOUNT_IMPORT in
+# docker-compose.yml). Files that fail go to the failed/ subfolder with a
+# .error.txt note next to them. enabled, user, similar, autotag and saucenao
+# are also in Settings → Import & downloads.
+import_folder:
+    enabled: yes
+    path: /import
+    failed_dir: failed
+    # how often to look, and how long a file's size must stay the same
+    # before it counts as fully copied (in seconds)
+    poll_seconds: 15
+    settle_seconds: 5
+    # who the items are added by; empty means the first administrator
+    user:
+    # an image that looks like one already in the library: "import" it
+    # anyway (the Import folder page notes the lookalike) or "fail" it
+    similar: import
+    # queue auto-tagging for imported items (and SauceNAO when it's on)
+    autotag: no
+    saucenao: yes
+
+# SauceNAO lookup, done by the worker after the tagger. It sends the image
+# to saucenao.com; get an API key at https://saucenao.com/user.php
+# All of these are also in Settings → Auto-tagging.
+saucenao:
+    enabled: no
+    api_key:
+    # matches under this similarity (in %) are ignored; from here up to
+    # "confirm" the tags they bring are added as unconfirmed
+    min_similarity: 80
+    confirm_similarity: 90
+    # free account limits; the worker also follows what SauceNAO reports
+    daily_limit: 100
+    short_limit: 4
+    short_window: 30
+
+# uploads from page URLs (a Danbooru or Gelbooru post, ...) via gallery-dl,
+# which brings the image with its tags, artist and source. auto_update,
+# include_meta, import_description and skip_tags are also in Settings →
+# Import & downloads.
+gallery_dl:
+    # persistent folder for gallery-dl updates and its config.json; without
+    # an update there the copy built into the image is used
+    dir: /gallery-dl
+    # off, start (on every server start) or weekly (checked on start and
+    # on use); updates also run from Settings or pinako-admin
+    auto_update: weekly
+    # files taken from one URL at most (e.g. a Pixiv or X post with pages)
+    max_files: 20
+    # seconds to wait for gallery-dl
+    timeout: 120
+    # add the site's meta tags (highres, absurdres, ...) as Meta tags
+    include_meta: yes
+    # put the artist's commentary (Danbooru, with its translation) or the
+    # post's caption (Pixiv, X, DeviantArt, ArtStation, ...) into the description
+    import_description: yes
+    # tags never taken from sites (shell-style patterns)
+    skip_tags:
+        - '*commentary*'
+        - '*_request'
+        - bad_id
+        - bad_*_id
+        - md5_mismatch
+        - check_*
+        - duplicate
+        - tagme
+
+# automatic backups, made by the worker: a database export (pg_dump), then
+# new and changed files from the data folder, then this config file and
+# gallery-dl's config.json. See doc/INSTALL.md for restoring. enabled,
+# schedule, keep and copy_files are also in Settings → Backups.
+backup:
+    # the backup folder inside the worker container; mount yours there
+    # (MOUNT_BACKUP in docker-compose.yml)
+    dir: /backup
+    enabled: yes
+    # every: day or week; weekday: 0 (Monday) to 6, for every: week;
+    # time: HH:MM in time_zone (a name such as Europe/Warsaw, or UTC)
+    schedule:
+        every: day
+        weekday: 0
+        time: '03:00'
+        time_zone: UTC
+    # database copies to keep: the newest of each of the last N days,
+    # weeks and months
+    keep:
+        daily: 7
+        weekly: 4
+        monthly: 6
+    # copy the image files too, not only the database
+    copy_files: yes
+
+# whether people can create their own account on the sign-in page. The first
+# account can always be created and becomes the administrator; after that,
+# administrators add people in Settings (also in Settings → Users)
+registration: no
+
+# sign-ins nobody used for this many days end (the device has to sign in
+# again); someone who uses Pinako at least once in that time never notices
+sign_in_days: 30
+
+# what people who create their own account can do; at most moderator when
+# set in Settings (also in Settings → Users)
+default_rank: regular
+
+privileges:
+    'users:create:any':             administrator
+    'users:list':                   regular
+    'users:view':                   regular
+    'users:edit:any:name':          moderator
+    'users:edit:any:pass':          moderator
+    'users:edit:any:email':         moderator
+    'users:edit:any:avatar':        moderator
+    'users:edit:any:rank':          moderator
+    'users:edit:self:name':         regular
+    'users:edit:self:pass':         regular
+    'users:edit:self:email':        regular
+    'users:edit:self:avatar':       regular
+    'users:edit:self:preferences':  regular # preferences that follow the account
+    'users:edit:self:rank':         moderator # one can't promote themselves or anyone to upper rank than their own.
+    'users:delete:any':             administrator
+    'users:delete:self':            regular
+
+    'user_tokens:list:any':         administrator
+    'user_tokens:list:self':        restricted
+    'user_tokens:create:any':       administrator
+    'user_tokens:create:self':      restricted
+    'user_tokens:edit:any':         administrator
+    'user_tokens:edit:self':        restricted
+    'user_tokens:delete:any':       administrator
+    'user_tokens:delete:self':      restricted
+
+    'items:create':                 regular
+    'items:list':                   restricted
+    'items:reverse_search':         regular
+    'items:view':                   restricted
+    'items:edit:content':           power
+    'items:edit:notes':             regular
+    'items:edit:source':            regular
+    'items:edit:description':       regular
+    'items:edit:name':              regular
+    'items:edit:folders':           regular
+    'items:edit:tags':              regular
+    'items:edit:thumbnail':         power
+    'items:edit:colors':            regular
+    'items:delete':                 moderator
+    'items:merge':                  moderator
+    'items:duplicates:list':        moderator # duplicate finder
+    'items:duplicates:dismiss':     moderator # "Not duplicates"
+    'items:bulk-edit:tags':         power
+    'items:bulk-edit:delete':       power
+
+    'tags:create':                  regular
+    'tags:edit:names':              power
+    'tags:edit:type':               power
+    'tags:edit:category':           power
+    'tags:edit:description':        power
+    'tags:edit:links':              power
+    'tags:edit:implications':       power
+    'tags:edit:suggestions':        power
+    'tags:list':                    regular
+    'tags:view':                    restricted
+    'tags:merge':                   moderator
+    'tags:delete':                  moderator
+
+    'tag_categories:create':        moderator
+    'tag_categories:edit:name':     moderator
+    'tag_categories:edit:color':    moderator
+    'tag_categories:edit:order':    moderator
+    'tag_categories:list':          restricted
+    'tag_categories:view':          restricted
+    'tag_categories:delete':        moderator
+    'tag_categories:set_default':   moderator
+
+    'folders:list':                 restricted
+    'folders:view':                 restricted
+    'folders:create':               regular
+    'folders:edit':                 regular
+    'folders:edit:auto-tags':       regular
+    'folders:delete':               regular
+
+    'boards:list':                  regular
+    'boards:view':                  regular
+    'boards:create':                regular
+    'boards:edit':                  regular
+    'boards:edit:folders':          regular
+    'boards:delete':                regular
+
+    'practice:use':                 regular # drawing practice and its saved plans
+
+    'snapshots:list':               power
+
+    'uploads:create':               regular
+    'uploads:create:from_url':      regular # fetch from a page URL (gallery-dl)
+    'gallery_dl:manage':            administrator # see and update gallery-dl
+
+    'items:autotag':                regular # queue auto-tagging
+    'jobs:list':                    regular # see the auto-tagging queue
+    'jobs:manage':                  power   # cancel and retry jobs
+
+    'server_settings:edit':         administrator # server settings in Settings
+    'maintenance:manage':           administrator # disk space, rebuild thumbnails, all worker errors
+    'backups:manage':               administrator # backup status, back up now
+
+## ONLY SET THESE IF DEPLOYING OUTSIDE OF DOCKER
+#debug: 0 # generate server logs?
+#show_sql: 0 # show sql in server logs?
+#data_dir: /var/www/data
+## usage: schema://user:password@host:port/database_name
+## example: postgres://pinako:dog@localhost:5432/pinako_test
+#database:

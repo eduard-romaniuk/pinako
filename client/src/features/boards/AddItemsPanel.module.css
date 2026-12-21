@@ -1,0 +1,127 @@
+.panel {
+  position: absolute;
+  z-index: 5;
+  left: 64px;
+  top: 12px;
+  bottom: 12px;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  box-sizing: border-box;
+  background: var(--sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
+}
+/* Beside the board: a full-height column that pushes the board instead of covering it. */
+.docked {
+  position: relative;
+  z-index: auto;
+  inset: auto;
+  flex: none;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title {
+  font-weight: 600;
+  font-size: 14px;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.tiles {
+  display: grid;
+  /* three columns at the default width, more as the panel widens */
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+.tile {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  cursor: grab;
+  background: var(--transparent-bg-opaque);
+}
+.tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.picked {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mark {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--sidebar);
+}
+.note {
+  margin: 0;
+  color: var(--subtle);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.foot {
+  display: flex;
+  gap: var(--space-2);
+}
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.where {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.whereGrow {
+  flex: 1;
+  min-width: 0;
+}
+.whereButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+.whereButton:hover {
+  border-color: var(--border-strong);
+}
+.whereLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

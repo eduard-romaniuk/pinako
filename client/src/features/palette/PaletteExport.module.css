@@ -1,0 +1,14 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.trigger {
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+}
+.status {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}

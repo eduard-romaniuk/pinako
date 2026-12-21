@@ -1,0 +1,256 @@
+/* The notes sit in the image's own box, so they share its size and transform. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.drawing {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.box {
+  position: absolute;
+  pointer-events: auto;
+  border: 1.5px solid #ffffffb3;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px #00000066,
+    inset 0 0 0 1px #00000040;
+  touch-action: none;
+}
+.drawing .box {
+  pointer-events: none;
+}
+.editable {
+  cursor: move;
+}
+.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow:
+    0 0 0 1px #000a,
+    0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.draft {
+  border: 1.5px dashed var(--focus);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.number {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #141518d9;
+  border: 1px solid #ffffff99;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.on .number {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Resize handles on the selected box. */
+.handle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+}
+.h_nw {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.h_n {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+.h_ne {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.h_e {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+.h_se {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.h_s {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+.h_sw {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.h_w {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
+}
+
+/* Tooltip and text box, drawn over the page next to the box. */
+.floating {
+  position: fixed;
+  z-index: 70;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+}
+.tip {
+  max-width: 260px;
+  padding: var(--space-2) var(--space-3);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.editor {
+  width: 280px;
+  padding: var(--space-3);
+}
+.textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  max-height: 240px;
+  resize: vertical;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.textarea:focus {
+  outline: none;
+  border-color: var(--focus);
+}
+.editorRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.spacer {
+  flex: 1;
+}
+.delete {
+  color: var(--danger);
+}
+
+/* The hint over the image while drawing a new box. */
+.hint {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The Notes section in the inspector. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--hover);
+}
+.rowStatic,
+.rowStatic:hover {
+  background: none;
+  cursor: default;
+}
+.rowOn,
+.rowOn:hover {
+  background: var(--accent-soft);
+}
+.rowNum {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.rowOn .rowNum {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.rowText {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.add {
+  margin-left: auto;
+}
+.muted {
+  color: var(--subtle);
+  font-size: 12px;
+}

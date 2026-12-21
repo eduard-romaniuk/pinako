@@ -1,0 +1,82 @@
+/* The viewer fills the space under the top bar; the image scrolls inside it. */
+.frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.stage {
+  display: grid;
+  place-items: center;
+}
+.pic {
+  position: relative;
+}
+.stage img {
+  background: var(--transparent-bg);
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: var(--radius-md);
+}
+.full {
+  background: #000;
+  border-radius: 0;
+}
+.full .stage img {
+  border-radius: 0;
+}
+/* Larger than the view: drag to move around the image. */
+.pannable {
+  cursor: grab;
+}
+.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+/* A quarter-turned image: the box has the turned size, the image is rotated inside it. */
+.turned {
+  display: block;
+  position: relative;
+}
+.turned .pic {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+/* The overview map in the bottom right corner. */
+.map {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: #000c;
+  box-shadow: var(--shadow-pop);
+  cursor: pointer;
+  touch-action: none;
+}
+.map img {
+  display: block;
+  max-width: none;
+  opacity: 0.85;
+}
+.mapView {
+  position: absolute;
+  border: 2px solid var(--focus);
+  border-radius: 3px;
+  box-shadow: 0 0 0 999px #0007;
+  pointer-events: none;
+}
