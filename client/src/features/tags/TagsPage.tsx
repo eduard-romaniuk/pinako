@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { get } from '@/api/client';
 import { useCan } from '@/api/queries';
@@ -69,6 +69,17 @@ export function TagsPage() {
   const found = useInfiniteTagSuggestions<ListTag>(debounced, { type: type === 'all' ? undefined : type, fields: LIST_FIELDS, enabled: fuzzy });
   const list = fuzzy ? found : browse;
   const rows: (ListTag & { matchedName?: string })[] = (fuzzy ? found.data?.pages.flatMap((p) => p.results) : browse.data?.pages.flatMap((p) => p.results)) ?? [];
+
+  // More tags load as the end of the list comes near. After a failure the button takes over.
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = list;
+  const listEnd = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = listEnd.current;
+    if (!el || !hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && fetchNextPage(), { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   // New tags get the default category on their own, so only a chosen one is worth showing.
   const typeLabel = (t: ListTag) => {
@@ -164,7 +175,7 @@ export function TagsPage() {
             <div className={s.tableWrap}>
               {list.isPending ? (
                 <Spinner />
-              ) : list.isError ? (
+              ) : list.isLoadingError ? (
                 <ErrorBox error={list.error} />
               ) : rows.length === 0 ? (
                 <EmptyState title="No tags found" />
@@ -220,15 +231,22 @@ export function TagsPage() {
                   </tbody>
                 </table>
               )}
-              {list.hasNextPage && (
-                <div className={s.more}>
-                  <Button size="sm" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-                    {list.isFetchingNextPage ? 'Loading…' : 'Show more'}
-                  </Button>
+              {hasNextPage && (
+                <div ref={listEnd} className={s.more}>
+                  {isFetchNextPageError && !isFetchingNextPage ? (
+                    <>
+                      <ErrorBox error={list.error} />
+                      <Button size="sm" onClick={() => fetchNextPage()}>
+                        Try again
+                      </Button>
+                    </>
+                  ) : (
+                    <Spinner />
+                  )}
                 </div>
               )}
             </div>
-            <aside aria-label="Tag details" className={s.detail}>
+            <aside aria-label="Tag details" className={cx(s.detail, !creating && !selected && s.detailEmpty)}>
               {creating ? (
                 <TagDetail key="new" name={null} categories={categories} onSaved={(n) => select(n)} onClose={() => setCreating(false)} />
               ) : selected ? (

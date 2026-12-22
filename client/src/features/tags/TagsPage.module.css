@@ -141,7 +141,9 @@
 }
 .more {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: var(--space-3);
   padding: var(--space-3);
 }
 .detail {
@@ -279,12 +281,19 @@
 }
 
 @media (max-width: 1100px) {
+  /* One column: the details stay at the bottom of the window, as the list has no end to put them after. */
   .split {
-    grid-template-columns: 1fr;
+    display: block;
   }
   .detail {
-    position: static;
-    max-height: none;
+    top: auto;
+    bottom: 0;
+    margin-top: var(--space-4);
+    border-color: var(--border);
+    max-height: 50vh;
+  }
+  .detailEmpty {
+    display: none;
   }
 }
 .check {
