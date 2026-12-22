@@ -14,6 +14,8 @@ COPY . .
 RUN npm run build
 WORKDIR /opt/extension
 COPY --from=extension . .
+# the extension's version
+ARG APP_VERSION
 RUN npm run build && cp pinako-extension.zip /opt/client/dist/
 WORKDIR /opt/client
 RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' \) -exec gzip -k -9 {} \;
@@ -27,10 +29,12 @@ VOLUME ["/data"]
 EXPOSE 80
 CMD ["/start.sh"]
 
+ARG APP_VERSION
 ARG DOCKER_REPO
 ARG BUILD_DATE
 ARG SOURCE_COMMIT
 LABEL \
+    org.opencontainers.image.version="${APP_VERSION}" \
     org.opencontainers.image.title="${DOCKER_REPO}" \
     org.opencontainers.image.created="${BUILD_DATE}" \
     org.opencontainers.image.revision="${SOURCE_COMMIT}" \

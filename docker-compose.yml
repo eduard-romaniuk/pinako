@@ -6,10 +6,12 @@
 services:
 
   server:
-    image: ghcr.io/eduard-romaniuk/pinako-server:latest
+    image: ghcr.io/eduard-romaniuk/pinako-server:${PINAKO_VERSION:-latest}
     build:
       context: ./server
       target: release
+      args:
+        APP_VERSION: ${APP_VERSION:-}
     restart: unless-stopped
     depends_on:
       sql:
@@ -41,10 +43,12 @@ services:
   ## on first start. Optional: `docker compose up -d client` starts
   ## everything except the worker.
   worker:
-    image: ghcr.io/eduard-romaniuk/pinako-worker:latest
+    image: ghcr.io/eduard-romaniuk/pinako-worker:${PINAKO_VERSION:-latest}
     build:
       context: ./server
       target: worker
+      args:
+        APP_VERSION: ${APP_VERSION:-}
     restart: unless-stopped
     depends_on:
       - server
@@ -71,12 +75,14 @@ services:
       - "${MOUNT_GALLERY_DL:-gallery-dl}:/gallery-dl:ro"
 
   client:
-    image: ghcr.io/eduard-romaniuk/pinako-client:latest
+    image: ghcr.io/eduard-romaniuk/pinako-client:${PINAKO_VERSION:-latest}
     build:
       context: ./client
       additional_contexts:
         extension: ./extension
       target: release
+      args:
+        APP_VERSION: ${APP_VERSION:-}
     restart: unless-stopped
     depends_on:
       - server
