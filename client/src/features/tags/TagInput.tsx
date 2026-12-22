@@ -3,9 +3,10 @@ import { ChevronDown, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ApiError, get, post, seg } from '@/api/client';
 import { useCan } from '@/api/queries';
-import type { Tag, TagType } from '@/api/types';
+import type { TagType } from '@/api/types';
 import { cx } from '@/components/ui';
 import { NEW_TAG_TYPES, newTagBody, newTagName } from './newTag';
+import { relatedTags, type Relations } from './related';
 import { parseTagNeedle, useTagSuggestions } from './suggest';
 import { TagCategoryMenu, type TagOption, TagSuggestionMenu } from './TagSuggestionMenu';
 import { TYPE_COLOR, TYPE_PREFIXES, TYPE_SINGULAR } from './tagMeta';
@@ -45,7 +46,7 @@ export function TagInput({
   inputId?: string;
   autocomplete?: boolean;
   /**
-   * Offer the tags an added tag suggests, and add the ones it implies:
+   * Offer the tags that added tags suggest, and add the ones they imply:
    * with a second `onChange`, or not here when the server does it on save.
    */
   implications?: 'client' | 'server';
@@ -122,7 +123,7 @@ export function TagInput({
     const next = [...value, ...added];
     current.current = next;
     const saved = onChange(next);
-    if (implications && added.length === 1) expand(added[0]!);
+    if (implications) void expand(added);
     if (newTags) {
       await saved;
       qc.invalidateQueries({ queryKey: ['tagSuggest'] });
@@ -135,34 +136,17 @@ export function TagInput({
     if (fresh) void commit([fresh], { category: newTags!.categories[index] });
   };
 
-  // Look up what the tag implies and suggests.
-  const expand = async (name: string) => {
-    const own = !literal && name.includes(':') && TYPE_PREFIXES[name.slice(0, name.indexOf(':')).toLowerCase()] ? name.slice(name.indexOf(':') + 1) : name;
-    const seen = new Set<string>();
-    const implied: string[] = [];
-    let suggested: string[] = [];
-    const visit = async (n: string, depth: number) => {
-      if (seen.has(n.toLowerCase()) || depth > 4) return;
-      seen.add(n.toLowerCase());
-      try {
-        const tag = await get<Pick<Tag, 'implications' | 'suggestions'>>(`/tag/${seg(n)}`, { query: { fields: 'implications,suggestions' } });
-        if (depth === 0) suggested = tag.suggestions.map((t) => t.names[0]!);
-        for (const imp of tag.implications) {
-          implied.push(imp.names[0]!);
-          await visit(imp.names[0]!, depth + 1);
-        }
-      } catch {
-        // A new tag: nothing to expand.
-      }
-    };
-    await visit(own, 0);
+  // Look up what the tags imply and suggest.
+  const expand = async (names: string[]) => {
+    const own = names.map((n) => (!literal && n.includes(':') && TYPE_PREFIXES[n.slice(0, n.indexOf(':')).toLowerCase()] ? n.slice(n.indexOf(':') + 1) : n));
+    const { implied, suggested } = await relatedTags(own, (n) => get<Relations>(`/tag/${seg(n)}`, { query: { fields: 'implications,suggestions' } }));
     const missing = implied.filter((n) => !has(current.current, n));
     if (missing.length && implications === 'client') {
       const next = [...current.current, ...missing];
       current.current = next;
       onChange(next);
     }
-    setOffered(suggested.filter((n) => !has(current.current, n) && !has(implied, n)));
+    setOffered(suggested.filter((n) => !has(current.current, n)));
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
