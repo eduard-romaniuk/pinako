@@ -7,6 +7,7 @@ import { EmptyState, ErrorBox, Select, Spinner, TextField } from '@/components/u
 import { Page, PageHeader, PageMeta } from '@/components/ui/PageHeader';
 import { useInfiniteTagSuggestions } from '@/features/tags/suggest';
 import { TagMatchName } from '@/features/tags/TagMatchName';
+import { artistHref } from '@/features/tags/tagHref';
 import { tagLabel } from '@/features/tags/tagMeta';
 import { StackCard } from '@/components/ui/StackCard';
 import s from './Artists.module.css';
@@ -102,7 +103,7 @@ function ArtistCard({ artist, q }: { artist: ListTag; q: string }) {
   const name = artist.names[0]!;
   return (
     <StackCard
-      to={`/artist/${encodeURIComponent(name)}`}
+      to={artistHref(name)}
       images={artist.coverItems.flatMap((p) => (p.thumbnailUrl ? [{ url: p.thumbnailUrl, color: p.dominantColor }] : []))}
       placeholder={<Palette size={30} strokeWidth={1.6} aria-hidden />}
       name={q ? <TagMatchName names={artist.names} matchedName={artist.matchedName} q={q} spaced /> : tagLabel(name)}

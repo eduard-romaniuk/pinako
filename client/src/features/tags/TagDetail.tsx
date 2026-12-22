@@ -10,6 +10,7 @@ import { tagToken } from '@/features/search/query';
 import { useTag, useTagActions } from './api';
 import { TagInput } from './TagInput';
 import { draftNames, sameName } from './tagNames';
+import { artistHref } from './tagHref';
 import { TYPE_COLOR, TYPE_SINGULAR } from './tagMeta';
 import s from './TagsPage.module.css';
 
@@ -135,7 +136,7 @@ export function TagDetail({
               {t.type === 'artist' && (
                 <>
                   {' · '}
-                  <Link to={`/artist/${encodeURIComponent(t.names[0]!)}`}>Artist page</Link>
+                  <Link to={artistHref(t.names[0]!)}>Artist page</Link>
                 </>
               )}
             </span>

@@ -7,7 +7,7 @@ import { useCan, useFolders } from '@/api/queries';
 import type { Item, Paged, Tag } from '@/api/types';
 import { cx, Highlight, IconButton, Kbd } from '@/components/ui';
 import { FolderGlyph } from '@/features/folders/FolderGlyph';
-import { tagToken } from '@/features/search/query';
+import { tagHref } from '@/features/tags/tagHref';
 import { matchPositions, parseTagNeedle, useInfiniteTagSuggestions } from '@/features/tags/suggest';
 import { TYPE_COLOR, TYPE_SINGULAR } from '@/features/tags/tagMeta';
 import { thumbSrc } from '@/lib/media';
@@ -120,7 +120,7 @@ function Dialog() {
         const shown = 'matchedName' in t && typeof t.matchedName === 'string' ? t.matchedName : name;
         return {
           key: `t${name}`,
-          href: `/?${new URLSearchParams({ q: tagToken(name) })}`,
+          href: tagHref(name, t.type),
           node: (
             <>
               <TagIcon size={15} aria-hidden color={TYPE_COLOR[t.type]} style={{ flex: 'none' }} />

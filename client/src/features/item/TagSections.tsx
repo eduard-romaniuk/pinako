@@ -2,7 +2,7 @@ import { Check, ChevronRight, Plus, X } from 'lucide-react';
 import { Link } from 'react-router';
 import type { ItemTag, TagCategory } from '@/api/types';
 import { cx } from '@/components/ui';
-import { tagToken } from '@/features/search/query';
+import { tagHref } from '@/features/tags/tagHref';
 import { tagLabel as label, TYPE_COLOR, TYPE_LABEL } from '@/features/tags/tagMeta';
 import { useAccountPref } from '@/lib/accountPrefs';
 import { layoutTags, tagTitle } from './tagGroups';
@@ -11,7 +11,7 @@ import s from './TagSections.module.css';
 function TagLink({ tag }: { tag: ItemTag }) {
   const name = tag.names[0]!;
   return (
-    <Link to={`/?${new URLSearchParams({ q: tagToken(name) })}`} className={s.name} style={{ color: TYPE_COLOR[tag.type] }} title={tagTitle(tag)}>
+    <Link to={tagHref(name, tag.type)} className={s.name} style={{ color: TYPE_COLOR[tag.type] }} title={tagTitle(tag)}>
       {label(name)}
     </Link>
   );
