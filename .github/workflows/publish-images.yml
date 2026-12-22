@@ -1,4 +1,8 @@
-name: Publish images
+name: Release
+# Every push to master becomes a version: test it, build the images with the
+# version inside, then move `latest` to them and publish the release with its
+# notes. scripts/release.py works out the version and the notes. Started by
+# hand on another branch, it is a dry run: it builds and publishes nothing.
 on:
   push:
     branches:
@@ -6,16 +10,73 @@ on:
   workflow_dispatch: {}
 permissions:
   contents: read
-  packages: write
+# one release at a time, and every waiting one gets its turn
+concurrency:
+  group: release-${{ github.ref }}
+  queue: max
 jobs:
-  publish-server:
-    name: Build and push server image to GHCR
+  test:
+    name: Checks
+    uses: ./.github/workflows/run-unit-tests.yml
+
+  plan:
+    name: Work out the version
+    needs: test
     runs-on: ubuntu-latest
-    env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/pinako-server
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: plan
+        run: python3 scripts/release.py plan --notes-file notes.md
+
+      - name: Keep the notes
+        if: steps.plan.outputs.version
+        uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: notes.md
+
+  build:
+    name: Build the ${{ matrix.image }} image
+    needs: plan
+    if: needs.plan.outputs.version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: server
+            context: ./server
+            target: release
+          - image: worker
+            context: ./server
+            target: worker
+          - image: client
+            context: ./client
+            target: release
+            build-contexts: extension=./extension
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/pinako-${{ matrix.image }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # a job re-run by hand later must not replace a released version
+      - name: Check that the version is still free
+        run: |
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then
+            echo "::error::$VERSION is already released. Re-run all jobs instead."
+            exit 1
+          fi
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -30,39 +91,41 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Determine metadata
-        run: |
-          echo "short_sha=$(echo $GITHUB_SHA | cut -c1-8)" >> $GITHUB_ENV
-          echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_ENV
+      - name: Set the build date
+        run: echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_ENV
 
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
-          context: ./server
-          target: release
+          context: ${{ matrix.context }}
+          build-contexts: ${{ matrix.build-contexts }}
+          target: ${{ matrix.target }}
           platforms: linux/amd64,linux/arm64
-          push: true
+          push: ${{ github.ref == 'refs/heads/master' }}
           build-args: |
+            APP_VERSION=${{ env.VERSION }}
             BUILD_DATE=${{ env.build_date }}
             SOURCE_COMMIT=${{ github.sha }}
             DOCKER_REPO=${{ env.IMAGE }}
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:sha-${{ env.short_sha }}
-          cache-from: type=gha,scope=server
-          cache-to: type=gha,mode=max,scope=server
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-  publish-worker:
-    name: Build and push worker image to GHCR
+  release:
+    name: Publish the release
+    needs: [plan, build]
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/pinako-worker
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+      - name: Get the notes
+        uses: actions/download-artifact@v8
+        with:
+          name: notes
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -74,70 +137,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Determine metadata
+      - name: Move latest to this version
         run: |
-          echo "short_sha=$(echo $GITHUB_SHA | cut -c1-8)" >> $GITHUB_ENV
-          echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_ENV
+          for name in server worker client; do
+            image="ghcr.io/$GITHUB_REPOSITORY_OWNER/pinako-$name"
+            docker buildx imagetools create -t "$image:latest" "$image:$VERSION"
+          done
 
-      - name: Build and push
-        uses: docker/build-push-action@v7
-        with:
-          context: ./server
-          target: worker
-          platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: |
-            BUILD_DATE=${{ env.build_date }}
-            SOURCE_COMMIT=${{ github.sha }}
-            DOCKER_REPO=${{ env.IMAGE }}
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:sha-${{ env.short_sha }}
-          cache-from: type=gha,scope=worker
-          cache-to: type=gha,mode=max,scope=worker
-
-  publish-client:
-    name: Build and push client image to GHCR
-    runs-on: ubuntu-latest
-    env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/pinako-client
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Determine metadata
-        run: |
-          echo "short_sha=$(echo $GITHUB_SHA | cut -c1-8)" >> $GITHUB_ENV
-          echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_ENV
-
-      - name: Build and push
-        uses: docker/build-push-action@v7
-        with:
-          context: ./client
-          build-contexts: |
-            extension=./extension
-          target: release
-          platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: |
-            BUILD_DATE=${{ env.build_date }}
-            SOURCE_COMMIT=${{ github.sha }}
-            DOCKER_REPO=${{ env.IMAGE }}
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:sha-${{ env.short_sha }}
-          cache-from: type=gha,scope=client
-          cache-to: type=gha,mode=max,scope=client
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v$VERSION"
+          --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA"
+          --title "$VERSION"
+          --notes-file notes.md

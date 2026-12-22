@@ -13,6 +13,11 @@ To run Pinako on your own machine with Docker Compose, follow
 [doc/INSTALL.md](doc/INSTALL.md). It also covers updating, backups and moving
 a library to another machine.
 
+## Changelog
+
+Every version and what changed in it is on the
+[releases page](https://github.com/eduard-romaniuk/pinako/releases).
+
 ## Development
 
 ```sh

@@ -1,10 +1,25 @@
 name: Run unit tests
+# on master they run as the first step of the Release workflow
 on:
   pull_request:
-  push:
-    branches:
-      - master
+  workflow_call:
 jobs:
+  check-version:
+    name: Check the version lines
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Test the release script
+        run: python3 scripts/test_release.py
+
+      - name: Check the commits and show the next version
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/release.py check "origin/$GITHUB_BASE_REF"
+
   lint-server:
     name: Lint server/ with ruff
     runs-on: ubuntu-latest
