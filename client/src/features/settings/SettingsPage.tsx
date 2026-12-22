@@ -9,12 +9,14 @@ import { ImportDownloads } from './ImportDownloads';
 import { AutotagSettings } from '@/features/autotag/AutotagSettings';
 import { BackupsSection } from '@/features/backups/BackupsSection';
 import { MaintenanceSection } from '@/features/maintenance/MaintenanceSection';
+import { About } from '@/features/updates/About';
+import { useUpdateAvailable } from '@/features/updates/api';
 import { Library } from './Library';
 import { Shortcuts } from './Shortcuts';
 import { Users } from './Users';
 import s from './SettingsPage.module.css';
 
-type Section = 'look' | 'library' | 'shortcuts' | 'account' | 'users' | 'general' | 'import' | 'autotag' | 'backups' | 'maintenance';
+type Section = 'look' | 'library' | 'shortcuts' | 'account' | 'about' | 'users' | 'general' | 'import' | 'autotag' | 'backups' | 'maintenance';
 
 /** Sections that hold server settings, with the intro on top. */
 const ADMIN_SECTIONS = new Set<Section>(['general', 'import', 'autotag', 'backups']);
@@ -23,11 +25,14 @@ interface NavEntry {
   id: Section;
   label: string;
   show: boolean;
+  /** A dot after the label: something to look at. */
+  mark?: string;
 }
 
 export function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const can = useCan();
+  const updateAvailable = useUpdateAvailable();
   const admin = can('server_settings:edit');
   // Users is a place to manage accounts, so it sits with the admin sections.
   const manageUsers = admin || can('users:create:any') || can('users:delete:any') || can('users:edit:any:rank');
@@ -39,6 +44,7 @@ export function SettingsPage() {
         { id: 'library', label: 'Library', show: true },
         { id: 'shortcuts', label: 'Shortcuts', show: true },
         { id: 'account', label: 'Account', show: true },
+        { id: 'about', label: 'About', show: true, mark: updateAvailable ? 'Update available' : undefined },
       ],
     },
     {
@@ -74,6 +80,7 @@ export function SettingsPage() {
                   onClick={() => setParams(x.id === 'look' ? {} : { section: x.id }, { replace: true })}
                 >
                   {x.label}
+                  {x.mark && <span className={s.navMark} role="img" aria-label={x.mark} title={x.mark} />}
                 </button>
               ))}
             </div>
@@ -86,6 +93,7 @@ export function SettingsPage() {
             {current === 'library' && <Library />}
             {current === 'shortcuts' && <Shortcuts />}
             {current === 'account' && <Account />}
+            {current === 'about' && <About />}
             {current === 'users' && <Users />}
             {current === 'general' && <General />}
             {current === 'import' && <ImportDownloads />}

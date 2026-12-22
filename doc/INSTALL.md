@@ -69,17 +69,21 @@ Pinako runs as four Docker containers, managed together by Docker Compose:
     is optional: the port (8080) and where the data is kept (see
     [Where your data is](#where-your-data-is)).
 
-4. Get the images. Either build them from the source you downloaded:
-
-    ```sh
-    docker compose build
-    ```
-
-    or pull the published ones, which are built on every push to `master`:
+4. Get the images. Either pull the published ones of the newest
+    [release](https://github.com/eduard-romaniuk/pinako/releases):
 
     ```sh
     docker compose pull
     ```
+
+    or build them from the source you downloaded:
+
+    ```sh
+    APP_VERSION=$(git describe --tags) docker compose build
+    ```
+
+    `APP_VERSION` is what Settings -> About shows. Without it the build
+    calls itself a development build and doesn't tell you about updates.
 
     `docker compose build server` (or `worker`, `client`) builds only one
     image. If a change doesn't show up, build with `--no-cache`.
@@ -114,11 +118,25 @@ docker compose up -d client
 
 ## Updating
 
+Settings -> About shows administrators which version runs, what changed in
+newer ones, and whether one of them needs something done by hand first. A mark
+next to Settings in the sidebar says when there is a newer version. For this
+the server asks GitHub once a day for the public list of releases; nothing
+about your library is sent, and Check for updates in the same place (or
+`updates.check` in `config.yaml`) turns it off.
+
 ```sh
 git pull
-docker compose build       # or: docker compose pull
+docker compose pull        # or build, as in step 4 of Install
 docker compose up -d
 ```
+
+In a version number such as 1.4.2, the last part goes up for fixes, the middle
+one for new features, and the first one when updating needs something from you.
+
+To stay on one version, set it in `.env`, e.g. `PINAKO_VERSION=1.4.2`; remove
+the line to follow the newest again. Going back to an older version may need a
+database backup from that time, because newer versions change the database.
 
 The server brings the database up to date when it starts. Make a backup
 first (see [Backing up by hand](#backing-up-by-hand)).

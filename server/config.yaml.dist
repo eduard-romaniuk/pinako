@@ -209,6 +209,12 @@ backup:
     # copy the image files too, not only the database
     copy_files: yes
 
+# look for a newer version of Pinako once a day (also in Settings → About).
+# The server asks GitHub for the public list of releases; nothing about the
+# library or its users is sent.
+updates:
+    check: yes
+
 # whether people can create their own account on the sign-in page. The first
 # account can always be created and becomes the administrator; after that,
 # administrators add people in Settings (also in Settings → Users)
@@ -323,6 +329,7 @@ privileges:
     'server_settings:edit':         administrator # server settings in Settings
     'maintenance:manage':           administrator # disk space, rebuild thumbnails, all worker errors
     'backups:manage':               administrator # backup status, back up now
+    'updates:view':                 administrator # see and check for newer versions of Pinako
 
 ## ONLY SET THESE IF DEPLOYING OUTSIDE OF DOCKER
 #debug: 0 # generate server logs?

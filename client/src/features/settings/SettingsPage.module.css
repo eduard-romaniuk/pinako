@@ -10,6 +10,10 @@
   gap: 2px;
 }
 .navItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   height: 34px;
   padding: 0 12px;
   border: 0;
@@ -24,6 +28,13 @@
 .navItem:hover {
   background: var(--hover);
   color: var(--text);
+}
+.navMark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
 }
 .navOn {
   background: var(--active);

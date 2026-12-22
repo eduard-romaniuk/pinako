@@ -36,6 +36,7 @@ export function useSaveServerSettings() {
       qc.setQueryData(SERVER_SETTINGS_KEY, settings);
       // the site name, trash days and the like come from /info
       void qc.invalidateQueries({ queryKey: ['info'] });
+      void qc.invalidateQueries({ queryKey: ['updates'] });
     },
   });
 }

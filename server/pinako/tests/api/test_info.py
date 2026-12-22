@@ -11,7 +11,9 @@ def test_info_api(
     item_factory,
     user_factory,
     fake_datetime,
+    monkeypatch,
 ):
+    monkeypatch.setenv("APP_VERSION", "1.2.0")
     directory = tmpdir.mkdir("data")
     auth_user = user_factory(rank=model.User.RANK_REGULAR)
     config_injector(
@@ -59,6 +61,7 @@ def test_info_api(
 
     with fake_datetime("2016-01-01 13:00"):
         assert api.info_api.get_info(context_factory(user=auth_user)) == {
+            "version": "1.2.0",
             "itemCount": 2,
             "diskUsage": None,  # not counted yet
             "serverTime": datetime(2016, 1, 1, 13, 0),
@@ -68,6 +71,7 @@ def test_info_api(
     autotag.set_state("disk_usage", {"total": 6})
     with fake_datetime("2016-01-03 13:01"):
         assert api.info_api.get_info(context_factory(user=auth_user)) == {
+            "version": "1.2.0",
             "itemCount": 2,
             "diskUsage": 6,
             "serverTime": datetime(2016, 1, 3, 13, 1),

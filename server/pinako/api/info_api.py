@@ -6,6 +6,7 @@ from pinako.func import (
     items,
     maintenance,
     password_reset,
+    updates,
     users,
     util,
 )
@@ -33,6 +34,8 @@ def get_info(ctx: rest.Context, _params: Dict[str, str] = {}) -> rest.Response:
             "config": _get_public_config(),
         }
     return {
+        # null for a development build
+        "version": updates.get_version(),
         "itemCount": items.get_item_count(),
         # counted by the worker (see the Maintenance section)
         "diskUsage": maintenance.get_stored_total(),
