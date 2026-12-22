@@ -1,5 +1,10 @@
+import { typedName } from './typing';
+
 /** Tag names compare without case, as on the server. */
 export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** The name as typed, tidied up unless it is still the saved one. */
+export const draftName = (text: string, old: string | null) => (text.trim() === old ? old : typedName(text, true));
 
 /**
  * The names to save: the name first, then the aliases. `old` is the saved
@@ -7,7 +12,7 @@ export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerC
  * two, and `keepOld` keeps it as an alias after a rename.
  */
 export function draftNames(draft: { name: string; aliases: string[]; keepOld: boolean }, old: string | null): string[] {
-  const name = draft.name.trim();
+  const name = draftName(draft.name, old);
   if (!name) return [];
   let aliases = [...draft.aliases];
   if (old !== null && !sameName(name, old)) {

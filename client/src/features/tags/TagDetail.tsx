@@ -10,9 +10,10 @@ import { tagToken } from '@/features/search/query';
 import { useTag, useTagActions } from './api';
 import { MergeBox } from './MergeBox';
 import { TagInput } from './TagInput';
-import { draftNames, sameName } from './tagNames';
+import { draftName, draftNames, sameName } from './tagNames';
 import { artistHref } from './tagHref';
 import { TYPE_COLOR, TYPE_SINGULAR } from './tagMeta';
+import { typedValue } from './typing';
 import s from './TagsPage.module.css';
 
 interface Draft {
@@ -112,8 +113,8 @@ export function TagDetail({
       if (updated.names[0] !== name) onSaved(updated.names[0]!);
     });
 
-  const typed = draft.name.trim();
   const old = t?.names[0] ?? null;
+  const typed = draftName(draft.name, old);
   const rest = ({ name: _n, aliases: _a, keepOld: _k, ...other }: Draft) => other;
   const dirty = isNew ? !!typed : !same(draftNames(draft, old), t.names) || JSON.stringify(rest(draft)) !== JSON.stringify(rest(fromTag(t)));
   // After a rename the old name can stay as an alias, unless it is one already
@@ -155,7 +156,7 @@ export function TagDetail({
           disabled={!edit('names')}
           autoFocus={isNew}
           spellCheck={false}
-          onChange={(e) => set('name', e.target.value)}
+          onChange={(e) => set('name', typedValue(e.target, (e.nativeEvent as InputEvent).isComposing, true))}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && dirty && typed && !busy) void save();
           }}

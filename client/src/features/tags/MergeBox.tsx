@@ -3,6 +3,7 @@ import { Button, TextField } from '@/components/ui';
 import { useTagSuggestions } from './suggest';
 import { type TagOption, TagSuggestionMenu } from './TagSuggestionMenu';
 import { sameName } from './tagNames';
+import { typedName, typedValue } from './typing';
 import s from './TagsPage.module.css';
 
 /** Finds the tag to merge into. Picking one only fills the field; the button does the merge. */
@@ -12,7 +13,7 @@ export function MergeBox({ name, busy, onMerge }: { name: string; busy: boolean;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
-  const raw = text.trim();
+  const raw = typedName(text, true);
   const sugg = useTagSuggestions<TagOption>(raw, { limit: 8, fields: 'names,type,usages', literal: true });
   const options = (raw ? sugg.data ?? [] : []).filter((t) => !sameName(t.names[0]!, name));
   // A full name typed by hand is as good as a picked one.
@@ -52,7 +53,7 @@ export function MergeBox({ name, busy, onMerge }: { name: string; busy: boolean;
         aria-activedescendant={listed ? `${listId}-${active}` : undefined}
         aria-autocomplete="list"
         onChange={(e) => {
-          setText(e.target.value);
+          setText(typedValue(e.target, (e.nativeEvent as InputEvent).isComposing, true));
           setPicked(null);
           setActive(0);
           setOpen(true);
