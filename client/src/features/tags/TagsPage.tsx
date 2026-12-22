@@ -81,7 +81,7 @@ export function TagsPage() {
     const next = new URLSearchParams(params);
     if (name) next.set('tag', name);
     else next.delete('tag');
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
   const setView = (v: 'tags' | 'categories') => {
     const next = new URLSearchParams();
