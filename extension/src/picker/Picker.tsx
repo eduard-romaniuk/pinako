@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isSmall } from '../content/collect';
+import { byResolution, isSmall } from '../content/collect';
 import type { Connection } from '../lib/connection';
 import type { FolderChoice } from '../lib/folders';
 import { pickerKey, type FoundImage, type Request } from '../lib/messages';
@@ -44,7 +44,7 @@ export function Picker({ connection }: { connection: Connection }) {
     };
   }, []);
 
-  const visible = useMemo(() => (images ?? []).filter((i) => showSmall || !isSmall(i)), [images, showSmall]);
+  const visible = useMemo(() => byResolution(images ?? []).filter((i) => showSmall || !isSmall(i)), [images, showSmall]);
   const hidden = (images?.length ?? 0) - visible.length;
   const count = visible.filter((i) => picked.has(i.url)).length;
 
@@ -61,7 +61,9 @@ export function Picker({ connection }: { connection: Connection }) {
   const selectAll = () => setPicked(allOn ? new Set() : new Set(visible.map((i) => i.url)));
 
   const save = async () => {
-    const chosen = visible.filter((i) => picked.has(i.url)).map((i) => ({ url: i.url, link: i.link }));
+    // saved in page order, so the pages of one work stay in order
+    const shown = new Set(visible);
+    const chosen = (images ?? []).filter((i) => shown.has(i) && picked.has(i.url)).map((i) => ({ url: i.url, link: i.link }));
     if (!chosen.length) return;
     if (folder?.id !== undefined) await addRecent(folder.id);
     await chrome.runtime.sendMessage({ type: 'picker-save', key: pickerKey(location.hash), images: chosen, folderId: folder?.id, folderName: folder?.name, tags } satisfies Request);
