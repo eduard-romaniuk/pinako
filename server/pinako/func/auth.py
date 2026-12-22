@@ -11,6 +11,7 @@ from pinako.func import util
 
 RANK_MAP = OrderedDict(
     [
+        (model.User.RANK_STATS, "stats"),
         (model.User.RANK_RESTRICTED, "restricted"),
         (model.User.RANK_REGULAR, "regular"),
         (model.User.RANK_POWER, "power"),

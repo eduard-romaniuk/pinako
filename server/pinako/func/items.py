@@ -563,6 +563,17 @@ def get_item_count() -> int:
     return db.session.query(sa.func.count(model.Item.item_id)).one()[0]
 
 
+def count_in_library(added: Optional[str] = None) -> int:
+    """Items outside the Trash, optionally added in a period like "7d"."""
+    query = db.session.query(sa.func.count(model.Item.item_id)).filter(
+        model.Item.trashed_time.is_(None)
+    )
+    if added:
+        first, last = util.parse_time_range(added)
+        query = query.filter(model.Item.creation_time.between(first, last))
+    return query.scalar()
+
+
 def try_get_item_by_id(item_id: int) -> Optional[model.Item]:
     return (
         db.session.query(model.Item)

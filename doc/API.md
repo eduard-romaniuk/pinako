@@ -129,6 +129,7 @@ Pinako uses REST API for all operations.
         - [Listing snapshots](#listing-snapshots)
     - Global info
         - [Getting global info](#getting-global-info)
+        - [Getting statistics](#getting-statistics)
     - File uploads
         - [Uploading temporary file](#uploading-temporary-file)
         - [Uploading temporary files from a URL](#uploading-temporary-files-from-a-url)
@@ -216,8 +217,8 @@ cleaner interface for isolating clients from user credentials.
 ## Image files
 
 The files under `/data/` that resources point to (`contentUrl`,
-`thumbnailUrl`, `avatarUrl`, ...) open only for people who are signed in, with
-one of:
+`thumbnailUrl`, `avatarUrl`, ...) open only for people who are signed in and may
+view items (`items:view`), with one of:
 
 - the same `Authorization` header as the API takes;
 - the cookie from [opening file access](#opening-file-access), for browsers,
@@ -225,7 +226,7 @@ one of:
 - a [link for reverse image search](#creating-a-link-for-reverse-image-search),
   which opens one file for a minute.
 
-Anyone else gets status 401. An ended sign-in can keep opening files for up to
+Anyone else gets status 401, or 403 when their rank is too low. An ended sign-in can keep opening files for up to
 a minute.
 
 ## Basic requests
@@ -3417,6 +3418,37 @@ data.
     side of item thumbnails in px (`thumbnails.item_size`); clients load
     `largeThumbnailUrl` when a tile needs more than that.
 
+## Getting statistics
+- **Request**
+
+    `GET /stats`
+
+- **Output**
+
+    ```json5
+    {
+        "items": <item-count>,
+        "addedThisWeek": <item-count>,  // today and the six days before
+        "storage": <disk-usage>         // in bytes, as the worker last counted it (null before the first count)
+    }
+    ```
+
+- **Errors**
+
+    - privileges are too low (`stats:view`)
+
+- **Description**
+
+    Totals for the whole library, whoever asks, for dashboards such as
+    Homepage. The item counts leave out the Trash. Days start at midnight in
+    the time zone named by the `X-Timezone` header (an IANA name; UTC without
+    it).
+
+    An account with the `stats` rank can read this and
+    [global info](#getting-global-info), but nothing in the library. It has to
+    use basic authentication, because it can't create user tokens or sign in to
+    the web client.
+
 ## Uploading temporary file
 
 - **Request**
@@ -3878,6 +3910,7 @@ A single user.
 
     Possible values:
 
+    - `"stats"`: only reads the [statistics](#getting-statistics)
     - `"restricted"`: restricted user
     - `"regular"`: regular user
     - `"power"`: power user

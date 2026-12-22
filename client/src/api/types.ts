@@ -3,7 +3,7 @@
 export type TagType = 'artist' | 'series' | 'character' | 'general' | 'meta';
 export const TAG_TYPES: TagType[] = ['artist', 'series', 'character', 'general', 'meta'];
 
-export type Rank = 'restricted' | 'regular' | 'power' | 'moderator' | 'administrator';
+export type Rank = 'stats' | 'restricted' | 'regular' | 'power' | 'moderator' | 'administrator';
 
 export interface Paged<T> {
   query: string;

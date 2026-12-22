@@ -10,7 +10,7 @@ export function generatePassword(length = 16, random: (n: number) => Uint32Array
 /** Delete is enabled once the typed name matches exactly. */
 export const deleteConfirmed = (typed: string, name: string) => typed.trim() === name;
 
-const ORDER: Rank[] = ['restricted', 'regular', 'power', 'moderator', 'administrator'];
+const ORDER: Rank[] = ['stats', 'restricted', 'regular', 'power', 'moderator', 'administrator'];
 
 /** Someone you may manage: not you, and not ranked above you. */
 export const canManage = (me: { name: string; rank: Rank } | undefined, them: { name: string; rank: Rank }) =>

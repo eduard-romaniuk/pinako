@@ -1,6 +1,6 @@
 from typing import Dict
 
-from pinako import model, rest
+from pinako import errors, model, rest
 from pinako.func import auth, serialization, user_tokens, users, versions
 
 
@@ -32,6 +32,12 @@ def create_user_token(
 ) -> rest.Response:
     user = users.get_user_by_name(params["user_name"])
     infix = "self" if ctx.user.user_id == user.user_id else "any"
+    if user.rank == model.User.RANK_STATS and not auth.has_privilege(
+        user, "user_tokens:create:self"
+    ):
+        raise errors.AuthError(
+            "This account is only for statistics, so it can't sign in."
+        )
     auth.verify_privilege(ctx.user, "user_tokens:create:%s" % infix)
     enabled = ctx.get_param_as_bool("enabled", True)
     user_token = user_tokens.create_user_token(user, enabled)

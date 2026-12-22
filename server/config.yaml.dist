@@ -223,6 +223,9 @@ sign_in_days: 30
 default_rank: regular
 
 privileges:
+    # the stats rank is for dashboards: it can do nothing but this
+    'stats:view':                   stats
+
     'users:create:any':             administrator
     'users:list':                   regular
     'users:view':                   regular
