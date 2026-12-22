@@ -280,12 +280,12 @@ def create_items_from_browser(
 
     if token:
         fetched = [browser_send.from_token(token, page, image)]
-        job = browser_jobs.start(
-            user_id,
-            lambda job: _save(
-                job, user_id, fetched, force, tag_names, folder_ids
-            ),
-        )
+
+        def save_sent(job: browser_jobs.Job) -> None:
+            job.small_copy = browser_send.is_small_copy(image)
+            _save(job, user_id, fetched, force, tag_names, folder_ids)
+
+        job = browser_jobs.start(user_id, save_sent)
     elif image:
         if not force:
             # before the slow fetch: this very image or post was saved

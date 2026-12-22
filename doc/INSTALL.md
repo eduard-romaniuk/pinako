@@ -322,6 +322,9 @@ source. Plain image links work too.
   {"extractor": {"gelbooru": {"api-key": "...", "user-id": "..."}}}
   ```
 
+- Pixiv artworks work without a login: Pinako gets the originals from
+  Pixiv itself. A login is needed for artist pages, bookmarks, and
+  artworks Pixiv only shows to people who are signed in.
 - Sites with an OAuth login (Pixiv, DeviantArt, Tumblr, ...) give you a
   refresh token with `docker compose exec server ./gallery-dl
   oauth:pixiv`; put it into `config.json`. `./gallery-dl` runs the same

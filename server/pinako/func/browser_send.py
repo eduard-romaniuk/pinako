@@ -8,7 +8,15 @@ from typing import Dict, List, Optional, Tuple
 from urllib.parse import unquote, urlsplit
 
 from pinako import db, errors, model
-from pinako.func import file_uploads, gallery_dl, items, net, sites, util
+from pinako.func import (
+    file_uploads,
+    gallery_dl,
+    items,
+    net,
+    pixiv,
+    sites,
+    util,
+)
 
 MAX_URLS = 200
 
@@ -70,25 +78,32 @@ def pick_file(
 
 
 def items_with_sources(urls: List[str]) -> Dict[str, model.Item]:
-    """url -> an item (the oldest) that has it among its sources."""
-    keys = {}  # type: Dict[str, str]
+    """url -> an item (the oldest) that has it among its sources. For a
+    Pixiv image of any size, one that has its original: a smaller copy
+    saved earlier doesn't count."""
+    keys = {}  # type: Dict[str, List[str]]
     for url in urls[:MAX_URLS]:
-        key = sites.url_key(url)
-        if key:
-            keys[url] = key
+        found = [sites.url_key(u) for u in pixiv.originals(url) or [url]]
+        if any(found):
+            keys[url] = [key for key in found if key]
     if not keys:
         return {}
     rows = (
         db.session.query(model.ItemSource.match_key, model.Item)
         .join(model.Item, model.Item.item_id == model.ItemSource.item_id)
-        .filter(model.ItemSource.match_key.in_(set(keys.values())))
+        .filter(model.ItemSource.match_key.in_({k for found in keys.values() for k in found}))
         .order_by(model.Item.item_id)
         .all()
     )
     by_key = {}  # type: Dict[str, model.Item]
     for key, item in rows:
         by_key.setdefault(key, item)
-    return {url: by_key[key] for url, key in keys.items() if key in by_key}
+    return {
+        url: by_key[key]
+        for url, found in keys.items()
+        for key in found
+        if key in by_key
+    }
 
 
 def item_with_checksum(content: bytes) -> Optional[model.Item]:
@@ -100,8 +115,9 @@ def item_with_checksum(content: bytes) -> Optional[model.Item]:
 
 
 # A file to save, with the address that tells whether it was saved before:
-# the post's page for files gallery-dl found, the image's own address for
-# an image saved as it is (its page may hold many images).
+# the post's page for files gallery-dl found (see FetchedFile.saved_from),
+# the image's own address for an image saved as it is (its page may hold many
+# images).
 Fetched = Tuple[gallery_dl.FetchedFile, Optional[str]]
 
 
@@ -119,14 +135,45 @@ def _image_itself(image: str, page: str) -> Fetched:
     return file, image
 
 
+def is_small_copy(image: str) -> bool:
+    """Whether the image's address alone tells there is a bigger one."""
+    return image not in (pixiv.originals(image) or [image])
+
+
+def _pixiv_original(image: str) -> Optional[gallery_dl.FetchedFile]:
+    """The original of a Pixiv artwork's image: with the artwork's details,
+    else worked out from the image's address."""
+    artwork, index = pixiv.image_of(image)
+    try:
+        files = gallery_dl.fetch(
+            pixiv.artwork_url(artwork), indexes=[index + 1]
+        )[0]
+        if files:
+            return files[0]
+    except (gallery_dl.GalleryDlError, net.DownloadError):
+        pass
+    try:
+        return gallery_dl.pixiv_original(image)
+    except (pixiv.PixivError, net.DownloadError):
+        return None
+
+
 def fetch(page: str, image: str, link: str = "") -> Tuple[List[Fetched], bool]:
     """The files to save of one image, and whether the image itself had to
     be saved though the page is one gallery-dl knows (a list of posts it
     couldn't match the image to, so likely a small copy). Tries the link
     around the image first (the post a list's thumbnail leads to), then
-    the page, then the image itself, with the page as its source."""
+    the page, then the image itself, with the page as its source. A Pixiv
+    image's address tells which artwork it is, wherever it's shown."""
+    if pixiv.image_of(image):
+        original = _pixiv_original(image)
+        if original:
+            return [(original, original.saved_from)], False
+        return [_image_itself(image, page)], is_small_copy(image)
     recognised = False
     for url in dict.fromkeys(u for u in (link, page) if u):
+        if pixiv.artwork_of(url):
+            continue  # not one of the artwork's images: an avatar, an ad
         try:
             files = gallery_dl.fetch(url)[0]
         except (gallery_dl.GalleryDlError, net.DownloadError):
@@ -136,9 +183,7 @@ def fetch(page: str, image: str, link: str = "") -> Tuple[List[Fetched], bool]:
         )
         picked = pick_file(files, image)
         if picked:
-            return [
-                (picked, picked.sources[0] if picked.sources else None)
-            ], False
+            return [(picked, picked.saved_from)], False
     return [_image_itself(image, page)], recognised
 
 
@@ -153,7 +198,7 @@ def fetch_page(
         )[0]
     except (gallery_dl.GalleryDlError, net.DownloadError) as ex:
         raise SiteFetchError(str(ex), can_send_from_browser=False) from ex
-    return [(f, f.sources[0] if f.sources else None) for f in files]
+    return [(f, f.saved_from) for f in files]
 
 
 def from_token(token: str, page: str, image: str) -> Fetched:
