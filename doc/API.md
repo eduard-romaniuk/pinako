@@ -1555,8 +1555,9 @@ data.
     Removes source item and merges all of its tags and
     folders to the target item. If `replaceContent` is set to true, content of the target
     item is replaced using the content of the source item; otherwise it remains
-    unchanged. The target item also gets the sources it doesn't have yet. Other
-    source item properties do not get transferred and are discarded.
+    unchanged. The target item also gets the sources it doesn't have yet, and
+    leaves the Inbox if the source item was already filed. Other source item
+    properties do not get transferred and are discarded.
 
 ## Restoring item from the Trash
 - **Request**

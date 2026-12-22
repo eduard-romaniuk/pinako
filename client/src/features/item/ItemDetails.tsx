@@ -176,9 +176,14 @@ export function ItemDetails({ item, name = true, notes = false }: { item: Item; 
       <Section id="folders" title="Folders">
         <div className={s.folderChips}>
           {item.inbox && (
-            <Link to="/inbox" className={s.inboxChip}>
-              Inbox
-            </Link>
+            <span className={s.inboxChip}>
+              <Link to="/inbox">Inbox</Link>
+              {canFolders && (
+                <button type="button" aria-label="Remove from Inbox" title="Remove from Inbox" onClick={() => run(() => bulk.markFiled([item.id]))}>
+                  <X size={11} aria-hidden />
+                </button>
+              )}
+            </span>
           )}
           {item.folders.map((f) => (
             <span key={f.id} className={s.folderChip}>

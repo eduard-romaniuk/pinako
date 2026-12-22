@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from pinako import db, model
-from pinako.func import files, images, items, tags, users, util
+from pinako.func import files, folders, images, items, tags, users, util
 
 
 @pytest.mark.parametrize(
@@ -910,6 +910,53 @@ def test_merge_items_keeps_both_items_sources(item_factory, config_injector):
     db.session.flush()
     assert _sources(target_item) == ["from target", "shared", "from source"]
     assert db.session.query(model.ItemSource).count() == 3
+
+
+@pytest.mark.parametrize(
+    "source_inbox,target_inbox,expected_inbox",
+    [
+        (False, True, False),
+        (True, False, False),
+        (False, False, False),
+        (True, True, True),
+    ],
+)
+def test_merge_items_leaves_inbox_if_either_was_filed(
+    item_factory, config_injector, source_inbox, target_inbox, expected_inbox
+):
+    config_injector({"delete_source_files": False})
+    source_item = item_factory()
+    target_item = item_factory()
+    source_item.inbox = source_inbox
+    target_item.inbox = target_inbox
+    db.session.add_all([source_item, target_item])
+    db.session.commit()
+    items.merge_items(source_item, target_item, False)
+    db.session.commit()
+    db.session.refresh(target_item)
+    assert target_item.inbox is expected_inbox
+
+
+def test_merge_items_moves_folders_and_leaves_inbox(
+    item_factory, config_injector
+):
+    config_injector({"delete_source_files": False})
+    source_item = item_factory()
+    target_item = item_factory()
+    source_item.inbox = True
+    target_item.inbox = True
+    db.session.add_all([source_item, target_item])
+    db.session.flush()
+    folder = folders.create_folder("Illustration")
+    folders.add_items(folder, [source_item])
+    db.session.commit()
+    items.merge_items(source_item, target_item, False)
+    db.session.commit()
+    db.session.expire_all()
+    assert [fi.folder.name for fi in target_item.folder_items] == [
+        "Illustration"
+    ]
+    assert target_item.inbox is False
 
 
 def test_merge_items_replaces_content(
