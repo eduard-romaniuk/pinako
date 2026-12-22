@@ -217,6 +217,11 @@ export function SelectionInspector({ items, context, onClear }: { items: ListIte
               {inboxCount > 0 && (
                 <span className={cx(ps.inboxChip, inboxCount < total && s.partialChip)}>
                   Inbox{inboxCount < total && <span className={s.chipBadge}>{inboxCount}/{total}</span>}
+                  {!trash && canFolders && (
+                    <button type="button" aria-label="Remove all from Inbox" title="Remove all from Inbox" onClick={() => run('Filing', () => bulk.markFiled(ids), context.kind === 'inbox')}>
+                      <X size={11} aria-hidden />
+                    </button>
+                  )}
                 </span>
               )}
               {data.folders.map((f) => (

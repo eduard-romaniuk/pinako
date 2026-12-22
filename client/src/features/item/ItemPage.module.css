@@ -202,14 +202,16 @@ input.nameGenerated {
 .folderChip {
   background: var(--surface-2);
 }
-.folderChip a {
+.folderChip a,
+.inboxChip a {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   color: var(--text);
   text-decoration: none;
 }
-.folderChip button {
+.folderChip button,
+.inboxChip button {
   display: grid;
   place-items: center;
   width: 16px;
@@ -222,14 +224,14 @@ input.nameGenerated {
   color: var(--muted);
   cursor: pointer;
 }
-.folderChip button:hover {
+.folderChip button:hover,
+.inboxChip button:hover {
   background: var(--hover);
   color: var(--text);
 }
 .inboxChip {
   background: var(--active);
   color: var(--text);
-  text-decoration: none;
 }
 .addChip {
   border: 1px dashed var(--border-strong);

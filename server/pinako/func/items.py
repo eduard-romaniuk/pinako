@@ -1204,6 +1204,8 @@ def merge_items(
 
     merge_tags(source_item.item_id, target_item.item_id)
     merge_folders(source_item.item_id, target_item.item_id)
+    # filing either copy takes the merged item out of the Inbox
+    target_item.inbox = target_item.inbox and source_item.inbox
     add_item_sources(target_item, [s.text for s in source_item.sources])
 
     content = None
