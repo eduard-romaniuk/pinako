@@ -1145,7 +1145,8 @@ data.
 - **Description**
 
     Adds and removes tags on all the items in one transaction, without a
-    version check. Items whose tags don't change are left alone; the others
+    version check. Tags that the added ones imply are added too, unless they
+    are in `removeTags`. Items whose tags don't change are left alone; the others
     get a new version, a snapshot and a new last edit time. Removing an auto
     tag remembers it as rejected, as when editing one item. Tag names are taken
     as they are: an `artist:` style prefix is part of the name.
@@ -4101,8 +4102,9 @@ A single tag. Tags are used to let users search for items.
 - `<category>`: the name of the custom category the tag belongs to. Only
   General tags have one; it's `null` for every other type.
 - `<implications>`: a list of implied tags, serialized as [micro
-  tag resource](#micro-tag). Implied tags are automatically appended by the web
-  client on usage.
+  tag resource](#micro-tag). Editing the tags of several items, folder auto-tags
+  and auto-tagging add them on the server; when editing one item, the web
+  client adds them.
 - `<suggestions>`: a list of suggested tags, serialized as [micro
   tag resource](#micro-tag). Suggested tags are shown to the user by the web
   client on usage.

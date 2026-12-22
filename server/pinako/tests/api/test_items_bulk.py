@@ -129,3 +129,48 @@ def test_missing_item(user_factory, item_factory, context_factory):
             user_factory(rank=model.User.RANK_REGULAR),
             {"items": [1, 7], "addTags": ["cat"]},
         )
+
+
+def test_adds_implied_tags(
+    user_factory, item_factory, tag_factory, context_factory
+):
+    genre = tag_factory(names=["fantasy"])
+    series = tag_factory(names=["frieren"], type=model.Tag.TYPE_SERIES)
+    fern = tag_factory(names=["fern"], type=model.Tag.TYPE_CHARACTER)
+    fern.implications = [series]
+    series.implications = [genre]
+    a = _item(item_factory, 1, [])
+    b = _item(item_factory, 2, [fern])
+    db.session.add_all([a, b])
+    db.session.commit()
+    versions = (a.version, b.version)
+    result = _edit(
+        context_factory,
+        user_factory(rank=model.User.RANK_REGULAR),
+        {"items": [1, 2], "addTags": ["Fern"]},
+    )
+    assert sorted(result["changed"]) == [1, 2]
+    assert _names(a) == ["fantasy", "fern", "frieren"]
+    assert _names(b) == ["fantasy", "fern", "frieren"]
+    assert (a.version, b.version) == (versions[0] + 1, versions[1] + 1)
+
+
+def test_leaves_out_implied_tags_being_removed(
+    user_factory, item_factory, tag_factory, context_factory
+):
+    series = tag_factory(names=["frieren", "sousou_no_frieren"])
+    fern = tag_factory(names=["fern"])
+    fern.implications = [series]
+    item = _item(item_factory, 1, [series])
+    db.session.add_all([item, fern])
+    db.session.commit()
+    _edit(
+        context_factory,
+        user_factory(rank=model.User.RANK_REGULAR),
+        {
+            "items": [1],
+            "addTags": ["fern"],
+            "removeTags": ["sousou_no_frieren"],
+        },
+    )
+    assert _names(item) == ["fern"]

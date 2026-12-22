@@ -187,7 +187,7 @@ export function UploadPage() {
         </label>
         <div className={cx(s.option, s.common)}>
           <span className="section-label">Tags for every file</span>
-          <TagInput label="Tags for every file" value={options.commonTags} onChange={(commonTags) => uploads.setOptions({ commonTags })} implications />
+          <TagInput label="Tags for every file" value={options.commonTags} onChange={(commonTags) => uploads.setOptions({ commonTags })} implications="client" />
         </div>
         {can('items:autotag') && (
           <div className={cx(s.option, s.autotag)}>
@@ -413,7 +413,7 @@ function QueueRow({ entry: it, path }: { entry: QueuedFile; path?: string }) {
             types={prefixTypes(it.tags)}
             onChange={(t) => uploads.setTags(it.id, t)}
             placeholder="Add tags, e.g. artist:name series:name"
-            implications
+            implications="client"
           />
         ) : it.status === 'fetching' ? null : (
           <span className={s.meta}>{it.tags.join(' ')}</span>

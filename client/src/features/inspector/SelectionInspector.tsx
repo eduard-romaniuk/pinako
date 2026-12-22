@@ -305,7 +305,7 @@ export function SelectionInspector({ items, context, onClear }: { items: ListIte
                   value={[]}
                   onChange={(added) => editTags(added, [])}
                   types={types}
-                  implications
+                  implications="server"
                   newTags={{ categories: namedCategories(categories).map((c) => c.name), onError: setError }}
                 />
               </>

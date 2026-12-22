@@ -312,7 +312,7 @@ export function ItemDetails({ item, name = true, notes = false }: { item: Item; 
             onChange={addTags}
             types={types}
             inputId={TAG_INPUT_ID}
-            implications
+            implications="client"
             newTags={{ categories: namedCategories(categories).map((c) => c.name), onError: setTagError }}
           />
         )}
