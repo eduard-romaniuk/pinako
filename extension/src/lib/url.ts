@@ -1,4 +1,4 @@
-/** Pinako's address as typed ("minipc.local:8080/") → its origin ("http://minipc.local:8080"). */
+/** Pinako's address as typed ("pinako.example.com:8080/") → its origin ("http://pinako.example.com:8080"). */
 export function normalizeAddress(text: string): string {
   let raw = text.trim();
   if (!raw) throw new Error('Enter the address you open Pinako at.');

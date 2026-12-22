@@ -3,7 +3,7 @@ import { isImageLink, normalizeAddress, shortUrl } from './url';
 
 describe('normalizeAddress', () => {
   it('assumes http and keeps only the origin', () => {
-    expect(normalizeAddress('minipc.local')).toBe('http://minipc.local');
+    expect(normalizeAddress('pinako.example.com')).toBe('http://pinako.example.com');
     expect(normalizeAddress(' 192.168.1.5:8080/inbox/ ')).toBe('http://192.168.1.5:8080');
     expect(normalizeAddress('https://pinako.example.com/')).toBe('https://pinako.example.com');
     expect(normalizeAddress('http://localhost:8080')).toBe('http://localhost:8080');

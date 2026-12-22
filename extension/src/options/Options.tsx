@@ -54,7 +54,7 @@ function Connect({ onConnected }: { onConnected: (c: Connection) => void }) {
           <label className="label" htmlFor="address">
             Pinako address
           </label>
-          <input id="address" className="input" placeholder="http://minipc.local:8080" value={address} onChange={(e) => setAddress(e.target.value)} autoFocus required />
+          <input id="address" className="input" placeholder="https://pinako.example.com" value={address} onChange={(e) => setAddress(e.target.value)} autoFocus required />
           <p className="hint field-hint">The address you open Pinako at. Local addresses over http are fine.</p>
         </div>
         <div>
