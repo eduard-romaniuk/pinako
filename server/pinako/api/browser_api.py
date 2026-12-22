@@ -12,6 +12,7 @@ from pinako.func import (
     autotag,
     browser_jobs,
     browser_send,
+    cache,
     folders,
     gallery_dl,
     items,
@@ -107,6 +108,9 @@ def _create_with_retry(
         try:
             item = _create(user, file, tag_names, folder_ids)
             db.session.commit()
+            # the request that started the save may be long over, and lists
+            # opened since then are cached without this item
+            cache.purge()
             return item
         except sa.exc.IntegrityError:
             db.session.rollback()
