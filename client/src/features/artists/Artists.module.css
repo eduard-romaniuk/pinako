@@ -90,23 +90,6 @@
 .link:has(.linkRemove) a {
   padding-right: 4px;
 }
-.mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  flex: none;
-  border-radius: var(--radius-sm);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-}
-/* a link to a site without its own mark: a plain globe on a grey chip */
-.markPlain {
-  background: var(--active);
-  color: var(--text-2);
-}
 .linkRemove {
   display: inline-flex;
   align-items: center;

@@ -1,23 +1,16 @@
-import { Globe, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import type { Tag } from '@/api/types';
 import { useTagActions } from '@/features/tags/api';
-import { linkLabel, linkProblem, normalizeLink, siteOf } from './sites';
+import { linkLabel, linkProblem, normalizeLink, siteIcon, siteOf } from './sites';
+import { SiteMark } from './SiteMark';
 import s from './Artists.module.css';
 
-function SiteMark({ url }: { url: string }) {
+/** The link's label, with the site's name in front when its icon doesn't tell which site it is. */
+function linkText(url: string) {
   const site = siteOf(url);
-  if (!site)
-    return (
-      <span className={`${s.mark} ${s.markPlain}`} aria-hidden>
-        <Globe size={12} />
-      </span>
-    );
-  return (
-    <span className={s.mark} style={{ background: site.color }} aria-hidden>
-      {site.mark}
-    </span>
-  );
+  const label = linkLabel(url);
+  return site && !siteIcon(url) && label !== site.name ? `${site.name}: ${label}` : label;
 }
 
 /** An artist's external links, with "+ Add link" and remove buttons for people who can edit them. */
@@ -65,8 +58,8 @@ export function ArtistLinks({ tag, canEdit }: { tag: Tag; canEdit: boolean }) {
         {links.map((l) => (
           <span key={l} className={s.link}>
             <a href={l} target="_blank" rel="noreferrer noopener" title={siteOf(l) ? `${siteOf(l)!.name}: ${l}` : l}>
-              <SiteMark url={l} />
-              {linkLabel(l)}
+              <SiteMark icon={siteIcon(l)} />
+              {linkText(l)}
             </a>
             {canEdit && (
               <button type="button" className={s.linkRemove} aria-label={`Remove ${linkLabel(l)} link`} title="Remove link" disabled={busy} onClick={() => save(links.filter((x) => x !== l))}>
@@ -88,7 +81,7 @@ export function ArtistLinks({ tag, canEdit }: { tag: Tag; canEdit: boolean }) {
               add();
             }}
           >
-            <SiteMark url={typed} />
+            <SiteMark icon={siteIcon(typed)} />
             <input
               autoFocus
               aria-label="Link address"
