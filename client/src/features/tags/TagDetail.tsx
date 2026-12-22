@@ -8,6 +8,7 @@ import { Button, ErrorBox, IconButton, Select, Spinner, TextField } from '@/comp
 import { Popover } from '@/components/ui/Popover';
 import { tagToken } from '@/features/search/query';
 import { useTag, useTagActions } from './api';
+import { MergeBox } from './MergeBox';
 import { TagInput } from './TagInput';
 import { draftNames, sameName } from './tagNames';
 import { artistHref } from './tagHref';
@@ -58,7 +59,6 @@ export function TagDetail({
   const [draft, setDraft] = useState<Draft | null>(name ? null : { name: '', aliases: [], keepOld: false, type: 'general', category: defaultCat, implications: [], suggestions: [], description: '' });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [mergeInto, setMergeInto] = useState<string[]>([]);
 
   useEffect(() => {
     if (tag.data) setDraft(fromTag(tag.data));
@@ -241,23 +241,17 @@ export function TagDetail({
             )}
           >
             {(close) => (
-              <div className={s.mergeBox}>
-                <TagInput label="Merge into" value={mergeInto} onChange={(v) => setMergeInto(v.slice(-1))} placeholder="Tag to keep" autoFocus />
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={!mergeInto.length || busy}
-                  onClick={() =>
-                    run(async () => {
-                      const merged = await actions.merge(t, mergeInto[0]!);
-                      close();
-                      onSaved(merged.names[0]!);
-                    })
-                  }
-                >
-                  Merge
-                </Button>
-              </div>
+              <MergeBox
+                name={t.names[0]!}
+                busy={busy}
+                onMerge={(into) =>
+                  run(async () => {
+                    const merged = await actions.merge(t, into);
+                    close();
+                    onSaved(merged.names[0]!);
+                  })
+                }
+              />
             )}
           </Popover>
         )}

@@ -1,6 +1,6 @@
 import type { Tag, TagType } from '@/api/types';
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { cx } from '@/components/ui';
 import type { Suggested } from './suggest';
 import { TagMatchName } from './TagMatchName';
@@ -16,6 +16,9 @@ export interface NewTagLine {
   /** Opens the category list; without it there is nothing to choose. */
   onCategories?: () => void;
 }
+
+/** False when the list opened or shifted under a resting mouse, which shouldn't change the highlighted line. */
+const moved = (e: MouseEvent) => e.movementX !== 0 || e.movementY !== 0;
 
 /** Dropdown of suggested tags under a text box, with the typed letters marked. */
 export function TagSuggestionMenu({
@@ -53,7 +56,7 @@ export function TagSuggestionMenu({
             e.preventDefault();
             onPick(t);
           }}
-          onMouseEnter={() => onActive(i)}
+          onMouseMove={(e) => moved(e) && onActive(i)}
         >
           <span className={s.name} style={{ color: TYPE_COLOR[t.type] }}>
             <TagMatchName names={t.names} matchedName={t.matchedName} q={q} literal={literal} />
@@ -72,7 +75,7 @@ export function TagSuggestionMenu({
             e.preventDefault();
             newTag.onAdd();
           }}
-          onMouseEnter={() => onActive(options.length)}
+          onMouseMove={(e) => moved(e) && onActive(options.length)}
         >
           <span className={s.name}>Add new tag “{q}”</span>
           {newTag.onCategories ? (
@@ -138,7 +141,7 @@ export function TagCategoryMenu({
               e.preventDefault();
               onPick(i);
             }}
-            onMouseEnter={() => onActive(i)}
+            onMouseMove={(e) => moved(e) && onActive(i)}
           >
             {c}
           </li>
