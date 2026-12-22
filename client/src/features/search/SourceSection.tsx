@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { FileText, Globe } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import { get } from '@/api/client';
 import { Chip, cx, Spinner } from '@/components/ui';
-import { siteByKey } from '@/features/artists/sites';
+import { SiteMark } from '@/features/artists/SiteMark';
+import { siteIconByKey } from '@/features/artists/sites';
 import { FoldSection, type FoldProps } from './FoldSection';
 import { cycleSite, OTHER_SITE, SOURCE_FLAGS, siteFilters, siteLabel, siteState, summarize, toggleSourceFlag, withSites } from './query';
 import s from './FiltersPanel.module.css';
@@ -23,21 +24,6 @@ export function useSourceSites() {
     queryFn: () => get<{ results: SourceSite[] }>('/item-sources/sites').then((r) => r.results),
     staleTime: 60_000,
   });
-}
-
-function SiteMark({ site }: { site: string }) {
-  const known = siteByKey(site);
-  if (known)
-    return (
-      <span className={s.mark} style={{ background: known.color }} aria-hidden>
-        {known.mark}
-      </span>
-    );
-  return (
-    <span className={`${s.mark} ${s.markPlain}`} aria-hidden>
-      {site === OTHER_SITE ? <FileText size={11} /> : <Globe size={11} />}
-    </span>
-  );
 }
 
 /** "Has a source" / "No source", then the library's sites by item count to include or exclude. */
@@ -73,7 +59,7 @@ export function SourceSection({ tokens, onChange, ...fold }: FoldProps) {
           const name = r.site === OTHER_SITE ? 'Other (not a link)' : r.name;
           return (
             <button key={r.site} type="button" className={cx(s.row, st === 'inc' && s.inc, st === 'exc' && s.exc)} onClick={() => onChange(cycleSite(tokens, r.site))} aria-label={`${name}: ${st === 'inc' ? 'included' : st === 'exc' ? 'excluded' : 'not used'}`}>
-              <SiteMark site={r.site} />
+              <SiteMark icon={siteIconByKey(r.site)} fallback={r.site === OTHER_SITE ? FileText : undefined} />
               <span className={s.name}>{name}</span>
               {r.count !== undefined && <span className={s.count}>{r.count.toLocaleString('en-US')}</span>}
               {st && (

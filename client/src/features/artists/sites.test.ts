@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkLabel, linkProblem, linkUser, normalizeLink, siteOf } from './sites';
+import { linkLabel, linkProblem, linkUser, normalizeLink, siteIcon, siteIconByKey, siteOf } from './sites';
 
 describe('artist link sites', () => {
   it('recognises known sites, including subdomains and www', () => {
@@ -7,6 +7,22 @@ describe('artist link sites', () => {
     expect(siteOf('https://twitter.com/a')?.name).toBe('X');
     expect(siteOf('https://someone.fanbox.cc/')?.name).toBe('Fanbox');
     expect(siteOf('https://notpixiv.net/')).toBeNull();
+  });
+
+  it('finds the logo of a link, and none for sites without one', () => {
+    expect(siteIcon('https://www.pixiv.net/users/1')?.color).toBe('#0096FA');
+    expect(siteIcon('https://twitter.com/a')).toEqual(siteIcon('https://x.com/a'));
+    expect(siteIcon('https://x.com/a')?.color).toBeNull();
+    expect(siteIcon('https://moko.gumroad.com/')).not.toBeNull();
+    expect(siteIcon('https://moko.fanbox.cc/')).toBeNull();
+    expect(siteIcon('https://notko-fi.com/')).toBeNull();
+    expect(siteIcon('not a link')).toBeNull();
+  });
+
+  it('finds the same logo by site key', () => {
+    expect(siteIconByKey('pixiv')).toBe(siteIcon('https://pixiv.net/users/1'));
+    expect(siteIconByKey('ko-fi.com')).toBe(siteIcon('https://ko-fi.com/moko'));
+    expect(siteIconByKey('other')).toBeNull();
   });
 
   it('labels other sites by their domain', () => {
