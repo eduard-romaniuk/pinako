@@ -144,6 +144,9 @@ Pinako uses REST API for all operations.
         - [Getting maintenance status](#getting-maintenance-status)
         - [Counting disk space](#counting-disk-space)
         - [Rebuilding thumbnails](#rebuilding-thumbnails)
+    - Updates
+        - [Getting update status](#getting-update-status)
+        - [Checking for updates](#checking-for-updates)
     - Backups
         - [Getting backup status](#getting-backup-status)
         - [Backing up now](#backing-up-now)
@@ -3378,6 +3381,7 @@ data.
 
     ```json5
     {
+        "version": <version>,  // e.g. "1.2.0"; null for a development build
         "itemCount": <item-count>,
         "diskUsage": <disk-usage>,  // in bytes, as the worker last counted it (null before the first count)
         "serverTime": <server-time>,
@@ -3667,7 +3671,7 @@ data.
     command line.
 
     Keys that can be changed: `name`, `contact_email`,
-    `allow_broken_uploads`, `webhooks` (General); `import_folder.enabled`,
+    `allow_broken_uploads`, `webhooks` (General); `updates.check` (About); `import_folder.enabled`,
     `import_folder.similar` (`import` or `fail`), `import_folder.autotag`,
     `import_folder.saucenao`, `import_folder.user` (a user name, `""` for the
     first administrator), `gallery_dl.auto_update` (`off`, `start`,
@@ -3801,6 +3805,56 @@ data.
     with `missingOnly` only for items whose thumbnail file is missing or
     empty. Only one rebuild runs at a time. Cancelling stops the jobs still
     waiting; finished ones stay.
+
+## Getting update status
+- **Request**
+
+    `GET /updates` (needs `updates:view`)
+
+- **Output**
+
+    ```json5
+    {
+        "enabled": <bool>,               // the updates.check setting
+        "version": <version or null>,    // null for a development build
+        "releaseTime": <time or null>,   // when this version came out
+        "latest": <version or null>,     // null before the first check, or when turned off
+        "missing": [{                    // newer versions, newest first
+            "version": <version>,
+            "time": <time>,
+            "changes": [<text>, ...],
+            "upgradeNotes": [<text>, ...]  // to do by hand before updating
+        }],
+        "checkedAt": <time or null>,     // the last check that worked
+        "triedAt": <time or null>,       // the last check
+        "error": <message or null>       // why the last check failed
+    }
+    ```
+
+- **Description**
+
+    Which version runs here and which newer ones are out, as the server's last
+    check found them. While checks are turned on, the server asks GitHub for
+    the public list of releases once a day. A development build never has
+    missing versions.
+
+## Checking for updates
+- **Request**
+
+    `POST /updates/check` (needs `updates:view`)
+
+- **Output**
+
+    The [update status](#getting-update-status).
+
+- **Errors**
+
+    - checks are turned off (`updates.check`)
+
+- **Description**
+
+    Asks GitHub right away. When GitHub can't be reached, the request still
+    succeeds: `error` says why, and the last good answer stays.
 
 ## Getting backup status
 - **Request**

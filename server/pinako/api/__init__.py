@@ -17,6 +17,7 @@ import pinako.api.snapshot_api
 import pinako.api.stats_api
 import pinako.api.tag_api
 import pinako.api.tag_category_api
+import pinako.api.update_api
 import pinako.api.upload_api
 import pinako.api.user_api
 import pinako.api.user_preferences_api

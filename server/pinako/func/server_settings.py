@@ -159,6 +159,7 @@ register("name", text(100, allow_empty=False))
 register("contact_email", email)
 register("allow_broken_uploads", boolean)
 register("webhooks", url_list)
+register("updates.check", boolean)
 
 
 # --- Import & downloads ----------------------------------------------------

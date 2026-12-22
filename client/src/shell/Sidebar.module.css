@@ -110,6 +110,19 @@
   color: var(--subtle);
   font-variant-numeric: tabular-nums;
 }
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.markDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
 .countDanger {
   color: var(--danger);
 }
@@ -434,4 +447,7 @@
 }
 .railDotDanger {
   background: var(--danger);
+}
+.railDotMark {
+  background: var(--warn);
 }

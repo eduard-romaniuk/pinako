@@ -31,7 +31,8 @@ class WorkerState(Base):
     """Small key/value store the worker shares with the API.
 
     Keys: "worker" (heartbeat and tagger status), "saucenao" (request
-    times and the limits SauceNAO last reported).
+    times and the limits SauceNAO last reported), "updates" (the releases
+    GitHub last listed).
     """
 
     __tablename__ = "worker_state"

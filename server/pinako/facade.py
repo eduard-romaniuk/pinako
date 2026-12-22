@@ -9,7 +9,13 @@ import sqlalchemy as sa
 import sqlalchemy.orm.exc
 
 from pinako import api, config, db, errors, middleware, rest
-from pinako.func import downloads, gallery_dl, items, server_settings
+from pinako.func import (
+    downloads,
+    gallery_dl,
+    items,
+    server_settings,
+    updates,
+)
 from pinako.func.file_uploads import purge_old_uploads
 
 
@@ -122,7 +128,8 @@ def validate_config() -> None:
             )
 
 
-def purge_old_uploads_daemon() -> None:
+def housekeeping_daemon() -> None:
+    """Clean up every five minutes and look for updates once a day."""
     while True:
         try:
             purge_old_uploads()
@@ -130,6 +137,8 @@ def purge_old_uploads_daemon() -> None:
             # items past trash_days, also after the period was shortened
             server_settings.sync()
             if items.purge_trash():
+                db.session.commit()
+            if updates.check_if_due():
                 db.session.commit()
         except Exception as ex:
             logging.exception(ex)
@@ -148,7 +157,7 @@ def create_app() -> Callable[[Any, Any], Any]:
     if config.config["show_sql"]:
         logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO)
 
-    threading.Thread(target=purge_old_uploads_daemon, daemon=True).start()
+    threading.Thread(target=housekeeping_daemon, daemon=True).start()
     gallery_dl.maybe_auto_update(on_start=True)
 
     db.session.commit()

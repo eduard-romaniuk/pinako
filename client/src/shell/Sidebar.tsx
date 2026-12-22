@@ -21,6 +21,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useTools } from '@/features/tools/useTools';
+import { useUpdateAvailable } from '@/features/updates/api';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { signOut } from '@/api/auth';
@@ -62,6 +63,7 @@ function NavItem({
   count,
   accentCount,
   dangerCount,
+  mark,
   end,
   onDropItems,
 }: {
@@ -71,6 +73,7 @@ function NavItem({
   count?: number;
   accentCount?: boolean;
   dangerCount?: boolean;
+  mark?: string;
   end?: boolean;
   onDropItems?: ((ids: number[]) => Promise<unknown>) | null;
 }) {
@@ -79,6 +82,12 @@ function NavItem({
     <NavLink to={to} end={end} className={({ isActive }) => cx(s.item, isActive && s.itemActive, drop.over && s.dropOver)} {...drop.props}>
       {icon}
       <span className={s.itemLabel}>{label}</span>
+      {mark && (
+        <span className={s.mark}>
+          <span className={s.markDot} aria-hidden />
+          {mark}
+        </span>
+      )}
       {drop.flash ? (
         <span className={s.flash}>{drop.flash}</span>
       ) : (
@@ -317,6 +326,7 @@ export function Sidebar() {
     if (doneToday !== undefined || importedToday !== undefined) qc.invalidateQueries({ queryKey: ['count'] });
   }, [doneToday, importedToday, qc]);
   const boardCount = useBoards(can('boards:list')).data?.length;
+  const updateAvailable = useUpdateAvailable();
   const folders = useFolders().data ?? NO_FOLDERS;
   const [collapsedList, setCollapsed] = useDevicePref<number[]>('sidebar.collapsed', []);
   const collapsed = useMemo(() => new Set(collapsedList), [collapsedList]);
@@ -403,7 +413,7 @@ export function Sidebar() {
     { to: '/tags', icon: <Tag size={16} aria-hidden />, label: 'Tags' },
     { to: '/artists', icon: <UserRound size={16} aria-hidden />, label: 'Artists' },
     toolList.length > 0 && { to: '/tools', icon: <Wrench size={16} aria-hidden />, label: 'Tools', count: failedImports, dangerCount: true },
-    { to: '/settings', icon: <Settings size={16} aria-hidden />, label: 'Settings' },
+    { to: '/settings', icon: <Settings size={16} aria-hidden />, label: 'Settings', mark: updateAvailable ? 'Update' : undefined },
   ]);
   const library = dests([
     { to: '/', end: true, icon: <LayoutGrid size={16} aria-hidden />, label: 'All items', count: all },
@@ -601,6 +611,8 @@ interface Dest {
   count?: number;
   accentCount?: boolean;
   dangerCount?: boolean;
+  /** A short word with a dot: something new there. */
+  mark?: string;
   end?: boolean;
   onDropItems?: ((ids: number[]) => Promise<unknown>) | null;
 }
@@ -616,14 +628,14 @@ function RailButton({ label, onClick, children }: { label: string; onClick: () =
 }
 
 /** A destination in the collapsed sidebar: its icon, a tooltip, and a dot while Inbox or Needs review have items. */
-function RailItem({ to, icon, label, count, accentCount, dangerCount, end, onDropItems }: Dest) {
+function RailItem({ to, icon, label, count, accentCount, dangerCount, mark, end, onDropItems }: Dest) {
   const drop = useItemDrop(onDropItems ?? null);
-  const dot = (accentCount || dangerCount) && !!count;
+  const dot = !!mark || ((accentCount || dangerCount) && !!count);
   return (
-    <Tooltip label={drop.flash ?? (count ? `${label} · ${fmt(count)}` : label)} align="side" delay={300}>
-      <NavLink to={to} end={end} aria-label={label} className={({ isActive }) => cx(s.railItem, isActive && s.railActive, drop.over && s.dropOver)} {...drop.props}>
+    <Tooltip label={drop.flash ?? (mark ? `${label} · ${mark}` : count ? `${label} · ${fmt(count)}` : label)} align="side" delay={300}>
+      <NavLink to={to} end={end} aria-label={mark ? `${label}, ${mark}` : label} className={({ isActive }) => cx(s.railItem, isActive && s.railActive, drop.over && s.dropOver)} {...drop.props}>
         {icon}
-        {dot && <span className={cx(s.railDot, dangerCount && s.railDotDanger)} aria-hidden />}
+        {dot && <span className={cx(s.railDot, dangerCount && s.railDotDanger, mark && s.railDotMark)} aria-hidden />}
       </NavLink>
     </Tooltip>
   );

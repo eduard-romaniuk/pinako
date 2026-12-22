@@ -293,6 +293,8 @@ export interface PublicInfo {
 }
 
 export interface Info {
+  /** null for a development build */
+  version: string | null;
   itemCount: number;
   /** As the worker last counted it; null before the first count. */
   diskUsage: number | null;
