@@ -42,7 +42,15 @@ run it too. This file holds the rules for working on it.
   into a few commits that each make sense on their own.
 - **Rebase and merge.** Master stays linear: no merge commits, no squash merges.
 - **Commit messages** are one short sentence in the imperative, e.g.
-  "Add the Duplicates page".
+  "Add the Duplicates page". They are the changelog, so write the title for
+  someone who uses Pinako.
+- **Every push to master is a release.** CI gives it the next version, by
+  default a patch (1.2.0 -> 1.2.1). Add a line to the commit message's body for
+  more: `Version: minor` for a new feature (one commit of the PR is enough),
+  or `Upgrade-Note: <what to do>` when whoever updates has to do something by
+  hand, such as edit `.env` or `config.yaml`; that makes it a major version.
+  `scripts/release.py` reads these lines and the PR check catches typos. Never
+  write a version number into a file: the git tag is the only place it lives.
 - **Close the task when it ships.** When work done in a PR finishes a task from
   the task list, close or tick it.
 - **Server and client together.** A feature that needs both ships both in the
@@ -70,9 +78,9 @@ run it too. This file holds the rules for working on it.
 - `extension/`: the browser extension (Manifest V3, React + TypeScript +
   Vite). It imports the client's design tokens and helpers, and its zip is
   built into the client image.
-- Deploy: Docker Compose; CI publishes the server, worker and client images
-  to GHCR (`pinako-server`, `pinako-worker`, `pinako-client`) on every push
-  to master.
+- Deploy: Docker Compose; on every push to master CI runs the checks, publishes
+  the server, worker and client images to GHCR (`pinako-server`,
+  `pinako-worker`, `pinako-client`) and creates a GitHub release.
 
 ## Database migrations
 
@@ -96,6 +104,9 @@ npm run build      # type check + production build
 # Server tests and lint
 scripts/run-server-tests.sh [pinako/tests/api/test_info.py]
 cd server && ruff check pinako pinako-admin
+
+# Version and release notes script
+python scripts/test_release.py
 ```
 
 Before opening a PR, run the server tests and `ruff check` for server
