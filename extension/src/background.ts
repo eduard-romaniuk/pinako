@@ -55,6 +55,41 @@ async function fetchImage(image: string, page: string): Promise<Blob> {
   }
 }
 
+const pickerRuleId = (tabId: number) => 1_000_000 + (tabId % 1_000_000_000);
+
+/**
+ * Let the picker in a tab show images as the page itself would. Some sites
+ * (Pixiv) refuse images asked for without their page as referrer, or only let
+ * their own pages show them. The rule works on the sites the extension may read.
+ */
+async function showAsPage(tabId: number, page: string) {
+  if (!isWebUrl(page)) return;
+  const id = pickerRuleId(tabId);
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [id],
+    addRules: [
+      {
+        id,
+        priority: 1,
+        action: {
+          type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
+          requestHeaders: [{ header: 'Referer', operation: 'set' as chrome.declarativeNetRequest.HeaderOperation, value: page }],
+          responseHeaders: [{ header: 'Cross-Origin-Resource-Policy', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation }],
+        },
+        condition: {
+          tabIds: [tabId],
+          initiatorDomains: [chrome.runtime.id],
+          resourceTypes: ['image' as chrome.declarativeNetRequest.ResourceType],
+        },
+      },
+    ],
+  });
+}
+
+async function stopShowingAsPage(tabId: number) {
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [pickerRuleId(tabId)] });
+}
+
 async function enqueue(target: Target, blob: Blob | null): Promise<boolean> {
   const list = await idbQueue.list();
   if (!hasRoom(list, blob?.size ?? 0)) return false;
@@ -546,6 +581,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === DELIVER_ALARM) void deliver();
 });
 
+chrome.tabs.onRemoved.addListener((tabId) => void stopShowingAsPage(tabId));
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const page = info.pageUrl || tab?.url || '';
   if (!page) return;
@@ -583,6 +620,8 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, reply) => {
         // a key only this picker knows: a site framing picker.html by itself gets a page that does nothing
         const key = crypto.randomUUID();
         await chrome.storage.session.set({ [`picker:${msg.tabId}`]: { images, key } satisfies OpenPicker });
+        const page = (await chrome.tabs.get(msg.tabId)).url ?? '';
+        await showAsPage(msg.tabId, page).catch(() => undefined); // the picker still works without thumbnails
         await tellTab(msg.tabId, { type: 'open-picker', url: chrome.runtime.getURL('picker.html') + '#' + key });
       })();
       return false;
@@ -611,6 +650,7 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, reply) => {
         if (!(await openPicker(tabId, msg.key))) return;
         await chrome.storage.session.remove(`picker:${tabId}`);
         await tellTab(tabId, { type: 'close-picker' });
+        await stopShowingAsPage(tabId);
         const page = sender.tab?.url ?? '';
         const targets = msg.images.map((image) => ({
           page,
@@ -625,7 +665,7 @@ chrome.runtime.onMessage.addListener((msg: Request, sender, reply) => {
       })();
       return false;
     case 'picker-close':
-      if (tabId !== undefined) void tellTab(tabId, { type: 'close-picker' });
+      if (tabId !== undefined) void tellTab(tabId, { type: 'close-picker' }).then(() => stopShowingAsPage(tabId));
       return false;
     case 'toast-action':
       void (async () => {
