@@ -435,7 +435,7 @@ export function Sidebar() {
 
   if (!open && !phone) {
     return (
-      <nav aria-label="Library" className={s.rail} data-chrome="">
+      <nav aria-label="Library" className={s.rail}>
         <RailButton label={withKey('Show sidebar', 'anywhere.sidebar')} onClick={() => setOpen(true)}>
           <PanelLeftOpen size={17} aria-hidden />
         </RailButton>
@@ -481,7 +481,7 @@ export function Sidebar() {
   }
 
   return (
-    <nav aria-label="Library" className={s.sidebar} data-chrome="" style={phone ? undefined : ({ '--sidebar-w': `${clampWidth(width, SIDEBAR)}px` } as React.CSSProperties)}>
+    <nav aria-label="Library" className={s.sidebar} style={phone ? undefined : ({ '--sidebar-w': `${clampWidth(width, SIDEBAR)}px` } as React.CSSProperties)}>
       <div className={s.top}>
         <div className={s.brandRow}>
           <Link to="/" className={s.brand}>

@@ -74,7 +74,7 @@ export function LayersPanel({ doc, items, selected, editable, onSelect, onRename
   };
 
   return (
-    <aside data-chrome="" className={cx(s.panel, docked && s.docked)} style={docked ? undefined : { bottom }} aria-label="Layers">
+    <aside className={cx(s.panel, docked && s.docked)} style={docked ? undefined : { bottom }} aria-label="Layers">
       <div className={s.head}>
         <span className={s.title}>Layers</span>
         <IconButton label="Close layers" bare size="sm" onClick={onClose}>

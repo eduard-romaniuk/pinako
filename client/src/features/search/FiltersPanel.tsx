@@ -136,7 +136,7 @@ export function FiltersPanel({
   const cycle = (name: string) => onChange(cycleToken(tokens, tagToken(name)));
 
   return (
-    <aside aria-label="Filters" data-chrome="" className={cx(s.panel, !layout.docked && s.overlay)} style={{ '--filters-w': `${layout.width}px` } as CSSProperties}>
+    <aside aria-label="Filters" className={cx(s.panel, !layout.docked && s.overlay)} style={{ '--filters-w': `${layout.width}px` } as CSSProperties}>
       <div className={s.head}>
         <h2 className={s.title}>Filters</h2>
         {total !== undefined && (

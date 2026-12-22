@@ -121,21 +121,3 @@ html[data-resizing] {
 html[data-resizing] * {
   cursor: inherit !important;
 }
-
-/*
- * Idle chrome (lib/idleChrome.ts): the panels' contents dim while the pointer
- * rests on the images, and come back at once on hover or focus.
- */
-[data-chrome] > * {
-  transition: opacity 100ms;
-}
-html[data-chrome-idle] [data-chrome]:not(:hover, :focus-within) > * {
-  opacity: 0.55;
-  transition: opacity 400ms;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-chrome] > *,
-  html[data-chrome-idle] [data-chrome] > * {
-    transition: none;
-  }
-}

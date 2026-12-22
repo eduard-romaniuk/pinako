@@ -1,6 +1,5 @@
-import { Segmented, Select, Switch } from '@/components/ui';
+import { Segmented, Select } from '@/components/ui';
 import type { WheelMode } from '@/features/item/zoom';
-import { useDimIdlePref } from '@/lib/idleChrome';
 import { usePrefGroupGeneral, usePrefHoverZoom, usePrefThumbnails, usePrefWheel, type ThumbnailMode } from '@/lib/prefs';
 import { setTheme, useTheme, type ThemeChoice } from '@/lib/theme';
 import { GroupLabel, Row } from './parts';
@@ -12,7 +11,6 @@ import s from './SettingsPage.module.css';
  */
 export function Appearance() {
   const theme = useTheme();
-  const [dim, setDim] = useDimIdlePref();
   const [thumbnails, setThumbnails] = usePrefThumbnails();
   const [hoverZoom, setHoverZoom] = usePrefHoverZoom();
   const [wheel, setWheel] = usePrefWheel();
@@ -31,9 +29,6 @@ export function Appearance() {
             { value: 'system', label: 'System' },
           ]}
         />
-      </Row>
-      <Row title="Dim panels when idle" hint="While the pointer rests on the images, the panels around them fade back.">
-        <Switch aria-label="Dim panels when idle" checked={dim} onChange={setDim} />
       </Row>
       <GroupLabel>Item lists</GroupLabel>
       <Row title="Thumbnails" device hint="Quality loads a sharper thumbnail for large tiles. Speed always uses the small one.">

@@ -629,7 +629,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
 
   return (
     <div className={s.editor}>
-      <header className={s.top} data-chrome="">
+      <header className={s.top}>
         <Link to="/boards" className={s.crumb}>
           Boards
         </Link>
@@ -657,7 +657,6 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
         <div
           ref={wrap}
           className={s.stage}
-          data-idle-content=""
           style={bgStyle}
           onPointerDownCapture={(e) => {
             // A click outside the text being typed only ends the typing (it must not also start something new).

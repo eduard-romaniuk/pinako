@@ -316,7 +316,7 @@ export function ItemGrid({ items, kind, size, hasMore, loadingMore, onLoadMore, 
   };
 
   return (
-    <div ref={area} className={s.area} onMouseDown={startBand} data-idle-content="">
+    <div ref={area} className={s.area} onMouseDown={startBand}>
       {isList && list && <ListHeader columns={columns} tracks={tracks} options={list} />}
       <div ref={ref} className={s.wrap} style={{ height }}>
         {band && <div className={s.band} style={{ left: band.x, top: band.y, width: band.w, height: band.h }} />}
