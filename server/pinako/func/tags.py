@@ -436,9 +436,18 @@ def merge_tags(source_tag: model.Tag, target_tag: model.Tag) -> None:
             .values(tag_id=target_tag_id)
         )
 
+    def merge_names(source_tag: model.Tag, target_tag: model.Tag) -> None:
+        # names are unique across all tags, so these can't clash
+        order = max(tag_name.order for tag_name in target_tag.names) + 1
+        for i, tag_name in enumerate(source_tag.names[:]):
+            source_tag.names.remove(tag_name)
+            tag_name.order = order + i
+            target_tag.names.append(tag_name)
+
     merge_items(source_tag.tag_id, target_tag.tag_id)
     merge_folder_auto_tags(source_tag.tag_id, target_tag.tag_id)
     merge_links(source_tag, target_tag)
+    merge_names(source_tag, target_tag)
     merge_suggestions(source_tag.tag_id, target_tag.tag_id)
     merge_implications(source_tag.tag_id, target_tag.tag_id)
     delete(source_tag)

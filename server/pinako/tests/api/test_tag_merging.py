@@ -45,6 +45,39 @@ def test_merging(user_factory, tag_factory, context_factory, item_factory):
         )
 
 
+def test_merging_records_both_names(
+    user_factory, tag_factory, context_factory
+):
+    auth_user = user_factory(rank=model.User.RANK_REGULAR)
+    db.session.add_all(
+        [
+            auth_user,
+            tag_factory(names=["source", "alias"]),
+            tag_factory(names=["target"]),
+        ]
+    )
+    db.session.commit()
+    with patch("pinako.func.tags.serialize_tag"), patch(
+        "pinako.func.snapshots._item_to_webhooks"
+    ):
+        api.tag_api.merge_tags(
+            context_factory(
+                params={
+                    "removeVersion": 1,
+                    "mergeToVersion": 1,
+                    "remove": "source",
+                    "mergeTo": "target",
+                },
+                user=auth_user,
+            )
+        )
+    snapshot = db.session.query(model.Snapshot).one()
+    assert snapshot.resource_name == "source"
+    assert snapshot.data == ["tag", "target"]
+    tag = tags.get_tag_by_name("source")
+    assert [name.name for name in tag.names] == ["target", "source", "alias"]
+
+
 @pytest.mark.parametrize(
     "field", ["remove", "mergeTo", "removeVersion", "mergeToVersion"]
 )

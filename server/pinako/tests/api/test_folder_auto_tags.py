@@ -227,4 +227,4 @@ def test_merging_and_deleting_tags(ctx, make_tags):
     db.session.flush()
     db.session.expire_all()
     result = api.folder_api.get_folder(ctx(), {"folder_id": folder["id"]})
-    assert [t["names"] for t in result["autoTags"]] == [["cat"]]
+    assert [t["names"] for t in result["autoTags"]] == [["cat", "kitty"]]
