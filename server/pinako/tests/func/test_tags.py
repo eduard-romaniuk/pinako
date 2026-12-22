@@ -395,9 +395,25 @@ def test_merge_tags_deletes_source_tag(tag_factory):
     db.session.flush()
     tags.merge_tags(source_tag, target_tag)
     db.session.flush()
-    assert tags.try_get_tag_by_name("source") is None
-    tag = tags.get_tag_by_name("target")
-    assert tag is not None
+    assert db.session.query(model.Tag).all() == [target_tag]
+
+
+def test_merge_tags_keeps_source_names_as_aliases(tag_factory):
+    source_tag = tag_factory(names=["source", "source_alias"])
+    target_tag = tag_factory(names=["target", "target_alias"])
+    db.session.add_all([source_tag, target_tag])
+    db.session.commit()
+    tags.merge_tags(source_tag, target_tag)
+    db.session.commit()
+    assert [name.name for name in target_tag.names] == [
+        "target",
+        "target_alias",
+        "source",
+        "source_alias",
+    ]
+    assert target_tag.first_name == "target"
+    assert tags.get_tag_by_name("source_alias") is target_tag
+    assert db.session.query(model.TagName).count() == 4
 
 
 def test_merge_tags_with_itself(tag_factory):
@@ -419,7 +435,7 @@ def test_merge_tags_moves_usages(tag_factory, item_factory):
     assert target_tag.item_count == 0
     tags.merge_tags(source_tag, target_tag)
     db.session.commit()
-    assert tags.try_get_tag_by_name("source") is None
+    assert tags.get_tag_by_name("source") is target_tag
     assert tags.get_tag_by_name("target").item_count == 1
 
 
@@ -434,7 +450,7 @@ def test_merge_tags_doesnt_duplicate_usages(tag_factory, item_factory):
     assert target_tag.item_count == 1
     tags.merge_tags(source_tag, target_tag)
     db.session.flush()
-    assert tags.try_get_tag_by_name("source") is None
+    assert tags.get_tag_by_name("source") is target_tag
     assert tags.get_tag_by_name("target").item_count == 1
 
 
@@ -452,7 +468,7 @@ def test_merge_tags_moves_child_relations(tag_factory):
     assert target_tag.implication_count == 0
     tags.merge_tags(source_tag, target_tag)
     db.session.commit()
-    assert tags.try_get_tag_by_name("source") is None
+    assert tags.get_tag_by_name("source") is target_tag
     assert tags.get_tag_by_name("target").suggestion_count == 1
     assert tags.get_tag_by_name("target").implication_count == 1
 
@@ -473,7 +489,7 @@ def test_merge_tags_doesnt_duplicate_child_relations(tag_factory):
     assert target_tag.implication_count == 1
     tags.merge_tags(source_tag, target_tag)
     db.session.commit()
-    assert tags.try_get_tag_by_name("source") is None
+    assert tags.get_tag_by_name("source") is target_tag
     assert tags.get_tag_by_name("target").suggestion_count == 1
     assert tags.get_tag_by_name("target").implication_count == 1
 
@@ -492,7 +508,7 @@ def test_merge_tags_moves_parent_relations(tag_factory):
     assert target_tag.implication_count == 0
     tags.merge_tags(source_tag, target_tag)
     db.session.commit()
-    assert tags.try_get_tag_by_name("source") is None
+    assert tags.get_tag_by_name("source") is target_tag
     assert tags.get_tag_by_name("related").suggestion_count == 1
     assert tags.get_tag_by_name("related").suggestion_count == 1
     assert tags.get_tag_by_name("target").suggestion_count == 0
@@ -512,7 +528,7 @@ def test_merge_tags_doesnt_create_relation_loop_for_children(tag_factory):
     assert target_tag.implication_count == 0
     tags.merge_tags(source_tag, target_tag)
     db.session.commit()
-    assert tags.try_get_tag_by_name("source") is None
+    assert tags.get_tag_by_name("source") is target_tag
     assert tags.get_tag_by_name("target").suggestion_count == 0
     assert tags.get_tag_by_name("target").implication_count == 0
 
@@ -530,7 +546,7 @@ def test_merge_tags_doesnt_create_relation_loop_for_parents(tag_factory):
     assert target_tag.implication_count == 1
     tags.merge_tags(source_tag, target_tag)
     db.session.commit()
-    assert tags.try_get_tag_by_name("source") is None
+    assert tags.get_tag_by_name("source") is target_tag
     assert tags.get_tag_by_name("target").suggestion_count == 0
     assert tags.get_tag_by_name("target").implication_count == 0
 

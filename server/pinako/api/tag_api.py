@@ -177,8 +177,9 @@ def merge_tags(
     versions.verify_version(target_tag, ctx, "mergeToVersion")
     versions.bump_version(target_tag)
     auth.verify_privilege(ctx.user, "tags:merge")
-    tags.merge_tags(source_tag, target_tag)
+    # first, as the source tag has no name left once merged
     snapshots.merge(source_tag, target_tag, ctx.user)
+    tags.merge_tags(source_tag, target_tag)
     ctx.session.commit()
     return _serialize(ctx, target_tag)
 

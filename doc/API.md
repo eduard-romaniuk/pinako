@@ -865,9 +865,11 @@ data.
 
 - **Description**
 
-    Removes source tag and merges all of its usages, suggestions and
-    implications to the target tag. Other tag properties such as category and
-    aliases do not get transferred and are discarded.
+    Removes source tag and merges all of its usages, suggestions,
+    implications, links and folder auto-tags to the target tag. The source
+    tag's name and aliases become aliases of the target tag, after the ones it
+    already has. Other tag properties such as type, category and description
+    do not get transferred and are discarded.
 
 ## Listing tag siblings
 - **Request**
