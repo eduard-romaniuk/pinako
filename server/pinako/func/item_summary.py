@@ -29,6 +29,18 @@ def _load(item_ids: List[int]) -> List[model.Item]:
     return found
 
 
+def _lock(item_ids: List[int]) -> None:
+    """Make other changes to these items wait until this one is saved.
+
+    Two edits sent right after each other would otherwise start from the same
+    version, and the second would fail. Call it before loading the items, so
+    they are read as the other edit left them.
+    """
+    db.session.query(model.Item.item_id).filter(
+        model.Item.item_id.in_(item_ids)
+    ).order_by(model.Item.item_id).with_for_update().all()
+
+
 def _iso(value) -> Optional[str]:
     return value.isoformat() if value else None
 
@@ -113,10 +125,12 @@ def edit_tags(
 ) -> Tuple[List[model.Item], List[model.Tag]]:
     """Add and remove tags on every item in one go.
 
-    Names are taken as they are, without type prefixes.
-    Items whose tags don't change are left alone. Returns the changed
-    items and the tags this created.
+    Names are taken as they are, without type prefixes. Tags that the added
+    ones imply come along, except those being removed. Items whose tags
+    don't change are left alone. Returns the changed items and the tags
+    this created.
     """
+    _lock(item_ids)
     found = _load(item_ids)
     drop = {name.strip().lower() for name in remove if name.strip()}
     adding = [
@@ -124,6 +138,12 @@ def edit_tags(
         for name in add
         if name.strip() and name.strip().lower() not in drop
     ]
+    added = tags.get_tags_by_names(adding, prefixes=False)
+    implied = tags.with_implications(
+        added,
+        skip=lambda tag: any(name.name.lower() in drop for name in tag.names),
+    )[len(added) :]
+    adding += [tag.names[0].name for tag in implied]
     changed = []
     created: List[model.Tag] = []
     for item in found:

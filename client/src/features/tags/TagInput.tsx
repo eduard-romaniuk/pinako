@@ -30,7 +30,7 @@ export function TagInput({
   types,
   inputId,
   autocomplete = true,
-  implications = false,
+  implications,
   newTags,
   chipAction,
   readOnly,
@@ -44,8 +44,11 @@ export function TagInput({
   types?: ReadonlyMap<string, TagType>;
   inputId?: string;
   autocomplete?: boolean;
-  /** Add the tags an added tag implies, and offer the ones it suggests. */
-  implications?: boolean;
+  /**
+   * Offer the tags an added tag suggests, and add the ones it implies:
+   * with a second `onChange`, or not here when the server does it on save.
+   */
+  implications?: 'client' | 'server';
   /** Choose the type of a new tag, and its category when it is a General one. */
   newTags?: {
     /** The General categories to choose from, without the default one. */
@@ -132,7 +135,7 @@ export function TagInput({
     if (fresh) void commit([fresh], { category: newTags!.categories[index] });
   };
 
-  // Implied tags are added by the client (the server stores them as given).
+  // Look up what the tag implies and suggests.
   const expand = async (name: string) => {
     const own = !literal && name.includes(':') && TYPE_PREFIXES[name.slice(0, name.indexOf(':')).toLowerCase()] ? name.slice(name.indexOf(':') + 1) : name;
     const seen = new Set<string>();
@@ -154,12 +157,12 @@ export function TagInput({
     };
     await visit(own, 0);
     const missing = implied.filter((n) => !has(current.current, n));
-    if (missing.length) {
+    if (missing.length && implications === 'client') {
       const next = [...current.current, ...missing];
       current.current = next;
       onChange(next);
     }
-    setOffered(suggested.filter((n) => !has(current.current, n)));
+    setOffered(suggested.filter((n) => !has(current.current, n) && !has(implied, n)));
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
