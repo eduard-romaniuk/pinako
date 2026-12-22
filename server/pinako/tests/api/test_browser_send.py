@@ -10,6 +10,7 @@ from pinako import api, db, errors, model
 from pinako.func import (
     browser_jobs,
     browser_send,
+    cache,
     file_uploads,
     folders,
     gallery_dl,
@@ -707,3 +708,10 @@ def test_avatar_on_an_artwork_page_is_saved_itself(context_factory, setup):
         result = _send(context_factory, setup, page=ARTWORK, image=avatar)
     fetch.assert_not_called()
     assert _sources(result["items"][0]) == [ARTWORK, avatar]
+
+
+def test_lists_opened_during_a_save_are_not_kept(context_factory, setup):
+    cache.put("list", "without the new item")
+    with patch("pinako.func.gallery_dl.fetch", side_effect=_pixiv_fetch(1)):
+        _send(context_factory, setup, page=ARTWORK)
+    assert not cache.has("list")
