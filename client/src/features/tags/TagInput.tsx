@@ -6,16 +6,18 @@ import { useCan } from '@/api/queries';
 import type { Tag, TagType } from '@/api/types';
 import { cx } from '@/components/ui';
 import { NEW_TAG_TYPES, newTagBody, newTagName } from './newTag';
-import { useTagSuggestions } from './suggest';
+import { parseTagNeedle, useTagSuggestions } from './suggest';
 import { TagCategoryMenu, type TagOption, TagSuggestionMenu } from './TagSuggestionMenu';
 import { TYPE_COLOR, TYPE_PREFIXES, TYPE_SINGULAR } from './tagMeta';
+import { splitNames, typedName, typedValue } from './typing';
 import s from './TagInput.module.css';
 
 /** The type new tags get; kept for the next tag and the next item until the page reloads. */
 let lastNewType: TagType = 'general';
 
 /**
- * Tag names with autocomplete. Accepts `artist:name` style prefixes, except
+ * Tag names with autocomplete. Space types an underscore; Enter, Tab or a
+ * comma adds the tag. Accepts `artist:name` style prefixes, except
  * with `newTags`: then the text is taken as it is, and a dropdown sets the
  * type of new tags.
  */
@@ -58,7 +60,8 @@ export function TagInput({
   const can = useCan();
   const qc = useQueryClient();
   const literal = !!newTags;
-  const canCreate = literal && can('tags:create');
+  const mayCreate = can('tags:create');
+  const canCreate = literal && mayCreate;
   const [newType, setNewType] = useState<TagType>(lastNewType);
   /** The highlighted category while choosing one for the typed name. */
   const [categoryAt, setCategoryAt] = useState<number | null>(null);
@@ -73,16 +76,18 @@ export function TagInput({
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const raw = text.trim();
+  const has = (list: string[], n: string) => list.some((v) => v.toLowerCase() === n.toLowerCase());
+  const raw = typedName(text, literal);
   const sugg = useTagSuggestions<TagOption>(raw, { limit: 8, fields: 'names,type,usages', enabled: autocomplete, literal });
   const options = (raw ? sugg.data ?? [] : []).filter((t) => !value.includes(t.names[0]!));
-  const fresh = canCreate && sugg.data ? newTagName(raw, sugg.data) : null;
+  // Without `newTags` the text may have a prefix, which isn't part of the name.
+  const prefix = literal ? undefined : parseTagNeedle(raw).type;
+  const bare = prefix ? raw.slice(raw.indexOf(':') + 1) : raw;
+  const fresh = mayCreate && autocomplete && sugg.data && newTagName(bare, sugg.data) && !has(value, raw) ? raw : null;
   const lines = options.length + (fresh ? 1 : 0);
   const categories = newTags ? [...newTags.categories, 'Other'] : [];
   const choosing = fresh && categoryAt !== null;
-  const canChoose = newType === 'general' && categories.length > 1;
-
-  const has = (list: string[], n: string) => list.some((v) => v.toLowerCase() === n.toLowerCase());
+  const canChoose = canCreate && newType === 'general' && categories.length > 1;
 
   /** Creates the tag when its type or category has to be set. One that exists stays as it is. */
   const create = async (name: string, category?: string) => {
@@ -107,7 +112,7 @@ export function TagInput({
         for (const n of added) await create(n, opts.category);
       } catch (e) {
         newTags.onError(e);
-        setText((now) => now || added.join(' '));
+        setText((now) => now || added.join(','));
         return;
       }
     }
@@ -120,7 +125,8 @@ export function TagInput({
       qc.invalidateQueries({ queryKey: ['tagSuggest'] });
     }
   };
-  const add = (name: string, known = false) => void commit([name], { known });
+  const add = (name: string) => void commit([name], { known: true });
+  const addTyped = () => void commit(splitNames(raw, literal));
 
   const pickCategory = (index: number) => {
     if (fresh) void commit([fresh], { category: newTags!.categories[index] });
@@ -128,7 +134,7 @@ export function TagInput({
 
   // Implied tags are added by the client (the server stores them as given).
   const expand = async (name: string) => {
-    const bare = !literal && name.includes(':') && TYPE_PREFIXES[name.slice(0, name.indexOf(':')).toLowerCase()] ? name.slice(name.indexOf(':') + 1) : name;
+    const own = !literal && name.includes(':') && TYPE_PREFIXES[name.slice(0, name.indexOf(':')).toLowerCase()] ? name.slice(name.indexOf(':') + 1) : name;
     const seen = new Set<string>();
     const implied: string[] = [];
     let suggested: string[] = [];
@@ -146,7 +152,7 @@ export function TagInput({
         // A new tag: nothing to expand.
       }
     };
-    await visit(bare, 0);
+    await visit(own, 0);
     const missing = implied.filter((n) => !has(current.current, n));
     if (missing.length) {
       const next = [...current.current, ...missing];
@@ -178,7 +184,7 @@ export function TagInput({
     } else if (e.key === 'ArrowRight' && open && fresh && canChoose && active === options.length && atEnd) {
       e.preventDefault();
       setCategoryAt(0);
-    } else if (e.key === 'Enter' || e.key === 'Tab' || e.key === ' ' || e.key === ',') {
+    } else if (e.key === 'Enter' || e.key === 'Tab' || e.key === ',') {
       if (!raw) {
         if (e.key === 'Enter') return; // let the form submit
         if (e.key === 'Tab') return;
@@ -187,8 +193,8 @@ export function TagInput({
       }
       e.preventDefault();
       const pick = open && (e.key === 'Enter' || e.key === 'Tab') && options[active];
-      if (pick) add(pick.names[0]!, true);
-      else add(raw);
+      if (pick) add(pick.names[0]!);
+      else addTyped();
     } else if (e.key === 'Backspace' && !text && value.length) {
       onChange(value.slice(0, -1));
     } else if (e.key === 'Escape') {
@@ -265,7 +271,7 @@ export function TagInput({
             aria-controls={listId}
             aria-autocomplete="list"
             onChange={(e) => {
-              setText(e.target.value);
+              setText(typedValue(e.target, (e.nativeEvent as InputEvent).isComposing, literal));
               setOpen(true);
               setActive(0);
               setCategoryAt(null);
@@ -281,14 +287,14 @@ export function TagInput({
               // Going to the type dropdown keeps the typed name.
               if (canCreate && e.relatedTarget instanceof HTMLSelectElement && e.currentTarget.parentElement?.contains(e.relatedTarget)) return;
               setTimeout(() => setOpen(false), 120);
-              if (raw) add(raw);
+              if (raw) addTyped();
             }}
             onPaste={(e) => {
               const pasted = e.clipboardData.getData('text');
-              if (/\s/.test(pasted.trim())) {
+              // A list is added at once; a single name goes into the text.
+              if (/[,\t\r\n]/.test(pasted.trim())) {
                 e.preventDefault();
-                const names = pasted.split(/[\s,]+/).filter(Boolean);
-                void commit(names);
+                void commit(splitNames(pasted, literal));
               }
             }}
           />
@@ -302,9 +308,9 @@ export function TagInput({
           active={active}
           q={raw}
           literal={literal}
-          onPick={(t) => add(t.names[0]!, true)}
+          onPick={(t) => add(t.names[0]!)}
           onActive={setActive}
-          newTag={fresh ? { type: newType, onAdd: () => add(fresh), onCategories: canChoose ? () => setCategoryAt(0) : undefined } : undefined}
+          newTag={fresh ? { type: literal ? newType : prefix ?? 'general', onAdd: addTyped, onCategories: canChoose ? () => setCategoryAt(0) : undefined } : undefined}
         />
       )}
       {offered.filter((n) => !has(value, n)).length > 0 && (
@@ -313,7 +319,7 @@ export function TagInput({
           {offered
             .filter((n) => !has(value, n))
             .map((n) => (
-              <button key={n} type="button" onClick={() => add(n, true)}>
+              <button key={n} type="button" onClick={() => add(n)}>
                 + {n}
               </button>
             ))}
