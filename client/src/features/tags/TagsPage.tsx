@@ -16,7 +16,11 @@ import { matchPositions, useInfiniteTagSuggestions } from './suggest';
 import { TYPE_COLOR, TYPE_SINGULAR } from './tagMeta';
 import s from './TagsPage.module.css';
 
-type ListTag = Pick<Tag, 'names' | 'type' | 'category' | 'usages'>;
+type ListTag = Pick<Tag, 'names' | 'type' | 'category' | 'usages' | 'implications'>;
+const LIST_FIELDS = 'names,type,category,usages,implications';
+
+/** Implied tags named in a row; the rest are counted. */
+const MAX_IMPLIED = 3;
 
 const SORTS = [
   { value: 'usages', label: 'Item count' },
@@ -59,12 +63,18 @@ export function TagsPage() {
     enabled: !fuzzy,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      get<Paged<ListTag>>('/tags/', { query: { query, offset: pageParam, limit: 100, fields: 'names,type,category,usages' } }),
+      get<Paged<ListTag>>('/tags/', { query: { query, offset: pageParam, limit: 100, fields: LIST_FIELDS } }),
     getNextPageParam: (last) => (last.offset + last.results.length < last.total ? last.offset + last.results.length : undefined),
   });
-  const found = useInfiniteTagSuggestions<ListTag>(debounced, { type: type === 'all' ? undefined : type, fields: 'names,type,category,usages', enabled: fuzzy });
+  const found = useInfiniteTagSuggestions<ListTag>(debounced, { type: type === 'all' ? undefined : type, fields: LIST_FIELDS, enabled: fuzzy });
   const list = fuzzy ? found : browse;
   const rows: (ListTag & { matchedName?: string })[] = (fuzzy ? found.data?.pages.flatMap((p) => p.results) : browse.data?.pages.flatMap((p) => p.results)) ?? [];
+
+  // New tags get the default category on their own, so only a chosen one is worth showing.
+  const typeLabel = (t: ListTag) => {
+    const chosen = t.type === 'general' && categories.some((c) => c.name === t.category && !c.default);
+    return chosen ? `${TYPE_SINGULAR[t.type]} > ${t.category}` : TYPE_SINGULAR[t.type];
+  };
 
   const select = (name: string | null) => {
     setCreating(false);
@@ -162,11 +172,11 @@ export function TagsPage() {
                 <table className={s.table}>
                   <thead>
                     <tr>
-                      <th>Name</th>
-                      <th>Type</th>
-                      <th>Category</th>
-                      <th className={s.num}>Items</th>
+                      <th className={s.colName}>Name</th>
                       <th>Aliases</th>
+                      <th className={s.colType}>Type</th>
+                      <th className={cx(s.num, s.colItems)}>Items</th>
+                      <th>Implies</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -176,21 +186,33 @@ export function TagsPage() {
                       return (
                         // The whole row opens the tag; the name stays the button for the keyboard.
                         <tr key={name} className={cx(s.row, on && s.rowOn)} onClick={(e) => !(e.target as HTMLElement).closest('button, a') && select(name)}>
-                          <td>
+                          <td title={name}>
                             <button type="button" className={s.nameBtn} style={{ color: TYPE_COLOR[t.type] }} onClick={() => select(name)} aria-current={on || undefined}>
                               <Highlight text={name} positions={fuzzy && t.matchedName === name ? matchPositions(debounced, name) : undefined} />
                             </button>
                           </td>
-                          <td className={s.dim}>{TYPE_SINGULAR[t.type]}</td>
-                          <td className={s.dim}>{t.type === 'general' ? t.category : ''}</td>
-                          <td className={cx(s.num, s.dim)}>{t.usages.toLocaleString()}</td>
-                          <td className={s.dim}>
+                          <td className={s.dim} title={t.names.slice(1).join(', ') || undefined}>
                             {t.names.slice(1).map((alias, i) => (
                               <span key={alias}>
                                 {i > 0 && ', '}
                                 <Highlight text={alias} positions={fuzzy && t.matchedName === alias ? matchPositions(debounced, alias) : undefined} />
                               </span>
                             ))}
+                          </td>
+                          <td className={s.dim} title={typeLabel(t)}>{typeLabel(t)}</td>
+                          <td className={cx(s.num, s.dim)}>{t.usages.toLocaleString()}</td>
+                          <td className={s.dim} title={t.implications.map((x) => x.names[0]).join(', ') || undefined}>
+                            <div className={s.implied}>
+                              {t.implications.slice(0, MAX_IMPLIED).map((x, i, shown) => (
+                                <span key={x.names[0]} className={s.impliedName}>
+                                  <button type="button" className={s.nameBtn} style={{ color: TYPE_COLOR[x.type] }} onClick={() => select(x.names[0]!)}>
+                                    {x.names[0]}
+                                  </button>
+                                  {i < shown.length - 1 && ','}
+                                </span>
+                              ))}
+                              {t.implications.length > MAX_IMPLIED && <span className={s.impliedMore}>+{t.implications.length - MAX_IMPLIED}</span>}
+                            </div>
                           </td>
                         </tr>
                       );
