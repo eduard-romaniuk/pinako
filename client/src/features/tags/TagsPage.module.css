@@ -59,8 +59,19 @@
 }
 .table {
   width: 100%;
+  /* Every column stays in view; long text in it is cut short. */
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--text-sm);
+}
+.colName {
+  width: 26%;
+}
+.colType {
+  width: 178px;
+}
+.colItems {
+  width: 76px;
 }
 .table th {
   padding: 10px 12px;
@@ -75,7 +86,6 @@
 .table td {
   padding: 6px 12px;
   border-bottom: 1px solid var(--border-soft);
-  max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -99,6 +109,12 @@
   color: var(--text-2);
 }
 .nameBtn {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
@@ -108,6 +124,20 @@
 }
 .nameBtn:hover {
   text-decoration: underline;
+}
+/* Names wrap to more lines; only one wider than the column is cut short. */
+.implied {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+}
+.impliedName {
+  display: flex;
+  max-width: 100%;
+}
+.impliedMore {
+  flex: none;
+  color: var(--muted);
 }
 .more {
   display: flex;
