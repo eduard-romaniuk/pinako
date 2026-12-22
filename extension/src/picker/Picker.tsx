@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { byResolution, isSmall } from '../content/collect';
-import type { Connection } from '../lib/connection';
+import { ALL_SITES, hasAllSites, type Connection } from '../lib/connection';
 import type { FolderChoice } from '../lib/folders';
 import { pickerKey, type FoundImage, type Request } from '../lib/messages';
 import { addRecent } from '../lib/recent';
@@ -17,7 +17,11 @@ export function Picker({ connection }: { connection: Connection }) {
   const [showSmall, setShowSmall] = useState(false);
   const [folder, setFolder] = useState<FolderChoice | null>(null);
   const [tags, setTags] = useState<string[]>([]);
+  const [failed, setFailed] = useState<Set<string>>(new Set());
+  const [allSites, setAllSites] = useState(true);
   const drag = useRef<boolean | null>(null);
+
+  useEffect(() => void hasAllSites().then(setAllSites), []);
 
   useEffect(() => {
     void chrome.runtime.sendMessage({ type: 'picker-images', key: pickerKey(location.hash) } satisfies Request).then(async (r: { images: FoundImage[] }) => {
@@ -57,6 +61,14 @@ export function Picker({ connection }: { connection: Connection }) {
       return next;
     });
 
+  // asked straight from the click: the browser only shows its prompt then
+  const allow = () =>
+    chrome.permissions.request(ALL_SITES, (granted) => {
+      if (!granted) return;
+      setAllSites(true);
+      setFailed(new Set()); // load them again
+    });
+
   const allOn = visible.length > 0 && visible.every((i) => picked.has(i.url));
   const selectAll = () => setPicked(allOn ? new Set() : new Set(visible.map((i) => i.url)));
 
@@ -90,6 +102,14 @@ export function Picker({ connection }: { connection: Connection }) {
             ×
           </button>
         </div>
+        {!allSites && visible.some((i) => failed.has(i.url)) && (
+          <div className="note">
+            <span>Some images couldn't load here. Allow the extension to read images on all sites, and it loads them as the page does.</span>
+            <button type="button" className="btn btn-small" onClick={allow}>
+              Allow
+            </button>
+          </div>
+        )}
         <div className="grid">
           {images !== null && !visible.length && <p className="hint empty">{images.length ? 'Only small images on this page.' : 'No images on this page.'}</p>}
           {visible.map((img) => {
@@ -114,7 +134,11 @@ export function Picker({ connection }: { connection: Connection }) {
                   }
                 }}
               >
-                <img src={img.url} alt="" loading="lazy" referrerPolicy="no-referrer-when-downgrade" draggable={false} />
+                {failed.has(img.url) ? (
+                  <span className="no-preview">No preview</span>
+                ) : (
+                  <img src={img.url} alt="" loading="lazy" draggable={false} onError={() => setFailed((f) => new Set(f).add(img.url))} />
+                )}
                 <span className="tick">{on ? '✓' : ''}</span>
                 {img.width > 0 && (
                   <span className="size">

@@ -94,6 +94,16 @@ body,
   outline-offset: 2px;
 }
 
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+
 .grid {
   flex: 1;
   min-height: 0;
@@ -129,6 +139,11 @@ body,
   height: 100%;
   object-fit: contain;
   display: block;
+}
+
+.no-preview {
+  color: var(--muted);
+  font-size: var(--text-xs);
 }
 
 .tile.on {

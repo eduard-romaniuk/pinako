@@ -127,7 +127,7 @@ function Connected({ connection, onSignedOut }: { connection: Connection; onSign
           <div>
             <div className="row-title">Send images from the browser</div>
             <div className="hint">
-              When Pinako can't fetch an image itself (sites that need you signed in), the browser sends it. Needs permission to read images on all sites.
+              When Pinako can't fetch an image itself (sites that need you signed in), the browser sends it. Pick images also uses this to show images from sites like Pixiv. Needs permission to read images on all sites.
             </div>
           </div>
           {allSites === null ? null : allSites ? (
