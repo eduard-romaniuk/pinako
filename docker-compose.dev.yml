@@ -8,6 +8,8 @@ services:
     build:
       context: ./server
       target: development
+      args:
+        APP_VERSION: ${APP_VERSION:-}
     depends_on:
       sql:
         condition: service_healthy
@@ -36,6 +38,8 @@ services:
     build:
       context: ./server
       target: worker
+      args:
+        APP_VERSION: ${APP_VERSION:-}
     depends_on:
       - server
     environment:
@@ -62,6 +66,8 @@ services:
       additional_contexts:
         extension: ./extension
       target: release
+      args:
+        APP_VERSION: ${APP_VERSION:-}
     depends_on:
       - server
     environment:

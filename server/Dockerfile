@@ -92,6 +92,10 @@ RUN apk --no-cache add \
 USER app
 CMD ["/opt/app/docker-start-dev.sh"]
 
+# shown in Settings > About; empty for a development build
+ARG APP_VERSION
+ENV APP_VERSION=${APP_VERSION}
+
 ARG PORT=6666
 ENV PORT=${PORT}
 EXPOSE ${PORT}
@@ -134,11 +138,16 @@ ENV THREADS=${THREADS}
 
 VOLUME ["/data/"]
 
+# shown in Settings > About; empty for a development build
+ARG APP_VERSION
+ENV APP_VERSION=${APP_VERSION}
+
 ARG DOCKER_REPO
 ARG BUILD_DATE
 ARG SOURCE_COMMIT
 LABEL \
     maintainer="" \
+    org.opencontainers.image.version="${APP_VERSION}" \
     org.opencontainers.image.title="${DOCKER_REPO}" \
     org.opencontainers.image.url="https://github.com/eduard-romaniuk/pinako" \
     org.opencontainers.image.documentation="https://github.com/eduard-romaniuk/pinako/blob/${SOURCE_COMMIT}/doc/INSTALL.md" \
@@ -196,3 +205,6 @@ ENV HOME=/tmp
 VOLUME ["/data/", "/models/"]
 ENTRYPOINT ["/usr/local/bin/dumb-init", "--"]
 CMD ["python3", "-m", "pinako.worker"]
+
+ARG APP_VERSION
+LABEL org.opencontainers.image.version="${APP_VERSION}"

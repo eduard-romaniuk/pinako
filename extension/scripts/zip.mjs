@@ -4,6 +4,13 @@ import { join, relative } from 'node:path';
 import { zipSync } from 'fflate';
 
 const root = new URL('../dist', import.meta.url).pathname;
+// a release gives the extension the app's version; other builds keep the
+// placeholder from public/manifest.json
+const version = /^v?(\d+\.\d+\.\d+)/.exec(process.env.APP_VERSION ?? '')?.[1];
+if (version) {
+  const path = join(root, 'manifest.json');
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), version }, null, 2));
+}
 const files = {};
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
