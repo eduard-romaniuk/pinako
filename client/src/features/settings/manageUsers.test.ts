@@ -25,6 +25,7 @@ describe('canManage', () => {
   it('skips yourself and people ranked above you', () => {
     const mod = { name: 'mod', rank: 'moderator' as const };
     expect(canManage(mod, { name: 'ann', rank: 'regular' })).toBe(true);
+    expect(canManage(mod, { name: 'dashboard', rank: 'stats' })).toBe(true);
     expect(canManage(mod, { name: 'mod2', rank: 'moderator' })).toBe(true);
     expect(canManage(mod, { name: 'boss', rank: 'administrator' })).toBe(false);
     expect(canManage(mod, mod)).toBe(false);

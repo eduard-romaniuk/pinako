@@ -13,6 +13,7 @@ describe('privileges', () => {
   });
   it('compares ranks', () => {
     expect(hasPrivilege(info, 'restricted', 'items:list')).toBe(true);
+    expect(hasPrivilege(info, 'stats', 'items:list')).toBe(false);
     expect(hasPrivilege(info, undefined, 'items:list')).toBe(false);
     expect(hasPrivilege(info, 'restricted', 'user_tokens:create:self')).toBe(false);
     expect(hasPrivilege(info, 'regular', 'user_tokens:create:self')).toBe(true);

@@ -53,7 +53,7 @@ export function useItemCount(query: string) {
   });
 }
 
-const RANKS: Rank[] = ['restricted', 'regular', 'power', 'moderator', 'administrator'];
+const RANKS: Rank[] = ['stats', 'restricted', 'regular', 'power', 'moderator', 'administrator'];
 
 /** Same key conversion as the server's snake_case_to_lower_camel_case. */
 export const camelKey = (key: string) => {

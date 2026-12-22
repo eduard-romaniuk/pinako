@@ -11,6 +11,7 @@ class User(Base):
     AVATAR_GRAVATAR = "gravatar"
     AVATAR_MANUAL = "manual"
 
+    RANK_STATS = "stats"  # reads the statistics, nothing else
     RANK_RESTRICTED = "restricted"
     RANK_REGULAR = "regular"
     RANK_POWER = "power"

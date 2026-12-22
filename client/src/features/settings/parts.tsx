@@ -12,8 +12,9 @@ export const RANK_LABEL: Record<Rank, string> = {
   power: 'Power user',
   regular: 'Regular',
   restricted: 'Restricted',
+  stats: 'Stats',
 };
-export const RANKS: Rank[] = ['administrator', 'moderator', 'power', 'regular', 'restricted'];
+export const RANKS: Rank[] = ['administrator', 'moderator', 'power', 'regular', 'restricted', 'stats'];
 
 export const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never');
 

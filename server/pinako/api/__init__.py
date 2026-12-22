@@ -14,6 +14,7 @@ import pinako.api.password_reset_api
 import pinako.api.practice_api
 import pinako.api.server_settings_api
 import pinako.api.snapshot_api
+import pinako.api.stats_api
 import pinako.api.tag_api
 import pinako.api.tag_category_api
 import pinako.api.upload_api

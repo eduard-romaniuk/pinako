@@ -1,7 +1,7 @@
 from typing import Dict
 
 from pinako import errors, rest
-from pinako.func import file_access
+from pinako.func import auth, file_access
 
 
 def _is_https(ctx: rest.Context) -> bool:
@@ -18,12 +18,15 @@ def check_file_access(
     ctx: rest.Context, _params: Dict[str, str] = {}
 ) -> rest.Response:
     """Asked by nginx before it serves anything from /data/."""
-    if not ctx.signed_in and not file_access.is_valid_link(
+    if file_access.is_valid_link(
         ctx.get_header("X-File-Path"),
         ctx.get_header("X-File-Expires"),
         ctx.get_header("X-File-Signature"),
     ):
+        return {}
+    if not ctx.signed_in:
         raise errors.NotSignedInError("Sign in to see this file.")
+    auth.verify_privilege(ctx.user, "items:view")
     return {}
 
 
