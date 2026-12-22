@@ -196,6 +196,11 @@
   width: 280px;
   padding: var(--space-3);
 }
+/* In the flow, as the panel around it would cut off a floating list. */
+.mergeBox [role='listbox'] {
+  position: static;
+  box-shadow: none;
+}
 
 /* Categories */
 .cats {

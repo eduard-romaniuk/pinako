@@ -48,8 +48,10 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!ref.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
+      // The path is from when the click started, so it still holds the panel
+      // when the clicked element is already gone, like a picked suggestion.
+      const path = e.composedPath();
+      if (![ref.current, panel.current].some((el) => el && path.includes(el))) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
