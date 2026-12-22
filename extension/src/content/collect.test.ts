@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absolute, isImageFile, isSmall, largestFromSrcset, mergeFound } from './collect';
+import { absolute, byResolution, isImageFile, isSmall, largestFromSrcset, mergeFound } from './collect';
 
 const base = 'https://site.test/gallery/page.html';
 
@@ -49,6 +49,17 @@ it('isSmall means small on both sides, and unknown sizes are not small', () => {
   expect(isSmall({ url: 'a', width: 150, height: 120 })).toBe(true);
   expect(isSmall({ url: 'a', width: 150, height: 900 })).toBe(false);
   expect(isSmall({ url: 'a', width: 0, height: 0 })).toBe(false);
+});
+
+it('byResolution puts the biggest first, equal ones in page order and unknown sizes last', () => {
+  const list = [
+    { url: 'unknown', width: 0, height: 0 },
+    { url: 'preview', width: 1200, height: 652 },
+    { url: 'avatar', width: 250, height: 250 },
+    { url: 'page-1', width: 4093, height: 2223 },
+    { url: 'page-2', width: 4093, height: 2223 },
+  ];
+  expect(byResolution(list).map((f) => f.url)).toEqual(['page-1', 'page-2', 'preview', 'avatar', 'unknown']);
 });
 
 describe('mergeFound links', () => {

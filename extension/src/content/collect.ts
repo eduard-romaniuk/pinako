@@ -69,6 +69,11 @@ export function isSmall(f: FoundImage): boolean {
   return f.width > 0 && f.height > 0 && f.width < SMALL && f.height < SMALL;
 }
 
+/** Highest resolution first; the same resolution stays in page order, and unknown sizes go last. */
+export function byResolution(list: readonly FoundImage[]): FoundImage[] {
+  return [...list].sort((a, b) => b.width * b.height - a.width * a.height);
+}
+
 const CSS_URL = /url\(\s*(['"]?)(.*?)\1\s*\)/g;
 
 /** Every image on the page: img (biggest srcset entry), picture sources, links to image files and CSS backgrounds. */
