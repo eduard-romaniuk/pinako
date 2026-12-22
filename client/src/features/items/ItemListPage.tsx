@@ -323,7 +323,7 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
   return (
     <div className={s.split}>
     <main className={s.page} style={{ '--toolbar-h': `${toolbarH}px` } as CSSProperties}>
-      <header ref={toolbar} className={s.toolbar} data-chrome="">
+      <header ref={toolbar} className={s.toolbar}>
         <form
           className={s.search}
           role="search"

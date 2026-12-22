@@ -14,7 +14,6 @@ export function InspectorPanel({ state, className, children }: { state: Pick<Ins
   return (
     <aside
       aria-label="Inspector"
-      data-chrome=""
       className={cx(s.panel, !state.docked && s.overlay, className)}
       style={{ '--inspector-w': `${state.width}px` } as CSSProperties}
     >

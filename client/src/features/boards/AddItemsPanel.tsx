@@ -100,7 +100,7 @@ export function AddItemsPanel({ docked, width, onWidth, onBoard, onAdd, onClose 
     });
 
   return (
-    <aside data-chrome="" className={cx(s.panel, docked && s.docked)} style={docked ? { width: clampWidth(width, ADD_PANEL) } : undefined} aria-label="Add items">
+    <aside className={cx(s.panel, docked && s.docked)} style={docked ? { width: clampWidth(width, ADD_PANEL) } : undefined} aria-label="Add items">
       {docked && <ResizeHandle label="Resize Add items" edge="right" width={clampWidth(width, ADD_PANEL)} limits={ADD_PANEL} onChange={onWidth} />}
       <div className={s.head}>
         <span className={s.title}>Add items</span>

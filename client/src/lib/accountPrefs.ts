@@ -24,7 +24,6 @@ const ACCOUNT_KEYS = new Set([
   'pref.listColumns',
   'pref.transparentBg',
   'pref.hoverZoom',
-  'pref.dimIdle',
   'pref.includeSubfolders',
   'pref.groupGeneral',
   'pref.subfoldersCollapsed',

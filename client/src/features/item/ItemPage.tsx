@@ -174,7 +174,7 @@ export function ItemPage() {
   return (
     <main className={cx(s.page, !(detailsShown && item.data) && s.pageFull)}>
       <div className={s.column}>
-        <header className={s.head} data-chrome="">
+        <header className={s.head}>
           <Link
             to={listPath}
             className={s.back}
@@ -258,7 +258,7 @@ export function ItemPage() {
             )}
           </div>
         ) : (
-          <section aria-label="Image" className={s.main} data-idle-content="">
+          <section aria-label="Image" className={s.main}>
             {item.data.previewUrl ? (
               <Viewer
                 ref={viewer}
