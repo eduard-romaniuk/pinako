@@ -286,3 +286,74 @@ def test_new_categories_follow_the_map_order(item):
         )
     orders = {t.category.name: t.category.order for t in item.tags}
     assert orders == {"Hair": 100, "Clothing": 101}
+
+
+@pytest.fixture
+def fern(tag_factory):
+    """fern implies frieren, which implies fantasy."""
+    fantasy = tag_factory(names=["fantasy"])
+    series = tag_factory(names=["frieren"], type=model.Tag.TYPE_SERIES)
+    series.implications = [fantasy]
+    fern = tag_factory(names=["fern"], type=model.Tag.TYPE_CHARACTER)
+    fern.implications = [series]
+    db.session.add_all([fantasy, series, fern])
+    db.session.flush()
+    return fern
+
+
+def _suggest_fern(item, confidence):
+    return autotag.apply_suggestions(
+        item,
+        [Suggestion("fern", model.Tag.TYPE_CHARACTER, confidence)],
+        TAGGER,
+    )
+
+
+def test_implied_tags_come_along(item, fern):
+    result = _suggest_fern(item, 0.95)
+    assert result["added"] == ["fern", "frieren", "fantasy"]
+    assert _flags(item) == {
+        "fern": (TAGGER, True, 0.95),
+        "frieren": (TAGGER, True, 0.95),
+        "fantasy": (TAGGER, True, 0.95),
+    }
+    assert not any(_suggest_fern(item, 0.95).values())
+
+
+def test_tags_implied_by_an_unsure_tag_are_unconfirmed(item, fern):
+    result = _suggest_fern(item, 0.8)
+    assert result["unconfirmed"] == ["fern", "frieren", "fantasy"]
+    assert _flags(item)["frieren"] == (TAGGER, False, 0.8)
+    # a sure match later confirms them all
+    result = _suggest_fern(item, 0.95)
+    assert result["confirmed"] == ["fern", "frieren", "fantasy"]
+    assert _flags(item)["frieren"] == (TAGGER, True, 0.95)
+
+
+def test_tags_already_on_the_item_bring_their_implied_tags(item, fern):
+    item.tags = [fern]
+    db.session.flush()
+    result = _suggest_fern(item, 0.8)
+    assert result["added"] == ["frieren", "fantasy"]
+    assert _flags(item)["fern"] == (model.ItemTag.SOURCE_MANUAL, True, None)
+
+
+def test_implied_tags_that_were_removed_stay_away(item, fern):
+    _suggest_fern(item, 0.95)
+    items.update_item_tags(item, ["fern"])
+    db.session.flush()
+    assert not any(_suggest_fern(item, 0.95).values())
+    assert [t.first_name for t in item.tags] == ["fern"]
+
+
+def test_blocked_implied_tags_are_not_added(item, fern):
+    from pinako import config
+
+    config.config["autotag"]["block"] = ["Frieren"]
+    assert _suggest_fern(item, 0.95)["added"] == ["fern"]
+
+
+def test_implication_loops_end(item, fern):
+    fern.implications[0].implications = [fern]
+    db.session.flush()
+    assert _suggest_fern(item, 0.95)["added"] == ["fern", "frieren"]

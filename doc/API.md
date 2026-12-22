@@ -1845,9 +1845,10 @@ data.
     Queues the WD tagger and, when SauceNAO is turned on in the config, a
     SauceNAO lookup. A job already waiting for the item is reused. The
     worker container runs them. Confident tags are added as normal tags,
-    others as unconfirmed (`confirmed: false` on the item's tags); tags
-    someone removed from the item before are not added again. The item
-    resource's `autotag` field lists its waiting jobs.
+    others as unconfirmed (`confirmed: false` on the item's tags). Tags they
+    imply are added too, confirmed when the tag that implies them is. Tags
+    someone removed from the item before, and those in `autotag.block`, are
+    not added. The item resource's `autotag` field lists its waiting jobs.
 
 ## Auto-tagging items
 - **Request**
