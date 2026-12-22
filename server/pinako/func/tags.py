@@ -532,6 +532,27 @@ def update_tag_names(tag: model.Tag, names: List[str]) -> None:
                 tag_name.order = i
 
 
+def with_implications(
+    tag_list: List[model.Tag],
+    skip: Optional[Callable[[model.Tag], bool]] = None,
+) -> List[model.Tag]:
+    """The tags and everything they imply, directly or through others.
+
+    Implied tags that `skip` is true for are left out, and so is what only
+    they imply.
+    """
+    result = list(dict.fromkeys(tag_list))
+    seen = {tag.tag_id for tag in result}
+    # grows while it's walked
+    for tag in result:
+        for implied in tag.implications:
+            if implied.tag_id in seen or (skip and skip(implied)):
+                continue
+            seen.add(implied.tag_id)
+            result.append(implied)
+    return result
+
+
 # TODO: what to do with relations that do not yet exist?
 def update_tag_implications(tag: model.Tag, relations: List[str]) -> None:
     assert tag

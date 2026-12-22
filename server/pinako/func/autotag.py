@@ -3,7 +3,7 @@
 The worker (pinako.worker) produces suggestions; apply_suggestions()
 filters them through the config (thresholds, allow/block lists, aliases),
 skips tags someone rejected on this item, and
-adds the rest as confirmed or unconfirmed tags.
+adds the rest as confirmed or unconfirmed tags, with the tags they imply.
 """
 
 import json
@@ -193,6 +193,7 @@ def apply_suggestions(
     unconfirmed = []  # type: List[str]
     upgraded = []  # type: List[str]
     new_tags = []  # type: List[model.Tag]
+    found = []  # type: List[model.Tag]
     best = {}  # type: Dict[str, Suggestion]
     for suggestion in suggestions:
         raw = normalize_name(suggestion.name)
@@ -225,6 +226,7 @@ def apply_suggestions(
 
         tag = on_item.get(name)
         if tag is not None:
+            found.append(tag)
             _, old_confirmed, _ = flags.get(
                 tag.tag_id, (model.ItemTag.SOURCE_MANUAL, True, None)
             )
@@ -244,7 +246,34 @@ def apply_suggestions(
         items.set_item_tag_flags(item, tag, source, confident, confidence)
         for tag_name in tag.names:
             on_item[tag_name.name.lower()] = tag
+        found.append(tag)
         (added if confident else unconfirmed).append(tag.first_name)
+
+    def unwanted(tag: model.Tag) -> bool:
+        names = [n.name.lower() for n in tag.names]
+        return any(
+            name in rejected
+            or _listed(cfg.get("block") or [], name, get_category_for(name))
+            for name in names
+        )
+
+    # The implied tags come along, as sure as the tag that implies them.
+    flags = items.get_item_tag_flags(item)
+    # confirmed ones first: a tag implied by both kinds ends up confirmed
+    for parent in sorted(found, key=lambda t: not flags[t.tag_id][1]):
+        _, confident, parent_confidence = flags[parent.tag_id]
+        for tag in tags.with_implications([parent], unwanted):
+            if tag not in item.tags:
+                item.tags.append(tag)
+                (added if confident else unconfirmed).append(tag.first_name)
+            elif confident and not flags[tag.tag_id][1]:
+                upgraded.append(tag.first_name)
+            else:
+                continue
+            items.set_item_tag_flags(
+                item, tag, source, confident, parent_confidence
+            )
+            flags[tag.tag_id] = (source, confident, parent_confidence)
 
     for tag in new_tags:
         snapshots.create(tag, None)

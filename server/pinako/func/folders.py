@@ -568,20 +568,6 @@ def get_auto_tags(folder: model.Folder) -> List[model.Tag]:
     return result
 
 
-def _with_implications(tag_list: List[model.Tag]) -> List[model.Tag]:
-    result = []  # type: List[model.Tag]
-    seen = set()  # type: Set[int]
-    pending = list(tag_list)
-    while pending:
-        tag = pending.pop(0)
-        if tag.tag_id in seen:
-            continue
-        seen.add(tag.tag_id)
-        result.append(tag)
-        pending.extend(tag.implications)
-    return result
-
-
 def apply_auto_tags(
     items: List[model.Item], folder_list: List[model.Folder]
 ) -> List[model.Item]:
@@ -590,10 +576,12 @@ def apply_auto_tags(
     Tags are added, never removed. Implied tags come along. Returns the
     items that got at least one new tag.
     """
+    from pinako.func import tags
+
     auto_tags = []  # type: List[model.Tag]
     for folder in folder_list:
         auto_tags.extend(get_auto_tags(folder))
-    return _add_tags(items, _with_implications(auto_tags))
+    return _add_tags(items, tags.with_implications(auto_tags))
 
 
 def _add_tags(
@@ -619,9 +607,11 @@ def tag_tree_items(folder: model.Folder) -> List[model.Item]:
     Each subfolder's items also get that subfolder's own auto-tags, which
     they would have got when filed. Returns the items that changed.
     """
+    from pinako.func import tags
+
     changed = {}  # type: Dict[int, model.Item]
     for sub in [folder] + _descendants(folder):
-        own_tags = _with_implications(get_auto_tags(sub))
+        own_tags = tags.with_implications(get_auto_tags(sub))
         missing = _direct_items_missing(sub, own_tags)
         for item in _add_tags(missing, own_tags):
             changed[item.item_id] = item
