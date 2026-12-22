@@ -4,7 +4,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from threading import Thread
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from pinako import config, errors
 
@@ -23,7 +23,11 @@ class DownloadTooLargeError(DownloadError):
     pass
 
 
-def download(url: str) -> bytes:
+def download(
+    url: str,
+    referer: Optional[str] = None,
+    user_agent: Optional[str] = None,
+) -> bytes:
     assert url
     # urllib would also open file: and ftp: addresses
     if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
@@ -37,9 +41,10 @@ def download(url: str) -> bytes:
         raise DownloadError(
             "Not a valid URL.", extra_fields={"URL": url}
         ) from ex
-    if config.config["user_agent"]:
-        request.add_header("User-Agent", config.config["user_agent"])
-    request.add_header("Referer", url)
+    user_agent = user_agent or config.config["user_agent"]
+    if user_agent:
+        request.add_header("User-Agent", user_agent)
+    request.add_header("Referer", referer or url)
 
     chunks = []  # type: List[bytes]
     length_tally = 0

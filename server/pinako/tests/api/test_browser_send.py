@@ -587,3 +587,123 @@ def test_videos_in_a_list_do_not_end_the_save(context_factory, setup):
         result = _send(context_factory, setup, page=listing)
     assert len(result["items"]) == 4  # 1, 3, 4, 6
     assert result["next"] == 7
+
+
+ARTWORK = "https://www.pixiv.net/en/artworks/123"
+PIXIV_DATE = "img/2024/01/02/03/04/05/"
+
+
+def _pixiv_small(page):
+    return "https://i.pximg.net/img-master/%s123_p%d_master1200.jpg" % (
+        PIXIV_DATE,
+        page,
+    )
+
+
+def _pixiv_files(count):
+    return [
+        gallery_dl.FetchedFile(
+            content=_png(i * 9),
+            name="123_p%d.png" % i,
+            sources=[
+                "https://www.pixiv.net/artworks/123",
+                "https://i.pximg.net/img-original/%s123_p%d.png"
+                % (PIXIV_DATE, i),
+            ],
+            site="pixiv",
+            site_name="123_p%d" % i,
+        )
+        for i in range(count)
+    ]
+
+
+def _pixiv_fetch(images):
+    def fetch(url, first=1, count=None, indexes=None):
+        files = _pixiv_files(images)
+        if indexes:
+            return [files[i - 1] for i in indexes], 0
+        return files[first - 1 :], 0
+
+    return fetch
+
+
+def _sources(item_id):
+    item = db.session.query(model.Item).get(item_id)
+    return [s.text for s in item.sources]
+
+
+def test_pixiv_image_is_saved_as_its_original(context_factory, setup):
+    with patch(
+        "pinako.func.gallery_dl.fetch", side_effect=_pixiv_fetch(3)
+    ) as fetch:
+        first = _send(
+            context_factory, setup, page=ARTWORK, image=_pixiv_small(1)
+        )
+        other = _send(
+            context_factory, setup, page=ARTWORK, image=_pixiv_small(2)
+        )
+    assert fetch.call_args_list[0].kwargs == {"indexes": [2]}
+    assert _sources(first["items"][0]) == _pixiv_files(3)[1].sources
+    assert first["smallCopy"] is False
+    # another image of the same artwork isn't the one saved before
+    assert _sources(other["items"][0]) == _pixiv_files(3)[2].sources
+    with patch("pinako.func.gallery_dl.fetch") as fetch:
+        again = _send(
+            context_factory, setup, page=ARTWORK, image=_pixiv_small(1)
+        )
+    fetch.assert_not_called()
+    assert again["alreadySaved"] == first["items"]
+
+
+def test_pixiv_artwork_saves_all_its_images(context_factory, setup):
+    with patch("pinako.func.gallery_dl.fetch", side_effect=_pixiv_fetch(3)):
+        result = _send(context_factory, setup, page=ARTWORK)
+        again = _send(context_factory, setup, page=ARTWORK)
+    assert len(result["items"]) == 3
+    assert again["items"] == []
+    assert again["alreadySaved"] == result["items"]
+
+
+def test_pixiv_original_after_its_small_copy(context_factory, setup):
+    def only_small(url, **_kwargs):
+        if "img-original" in url:
+            raise net.DownloadError("HTTP 404")
+        return _png(200)
+
+    with patch(
+        "pinako.func.gallery_dl.fetch",
+        side_effect=gallery_dl.GalleryDlError("login needed"),
+    ), patch("pinako.func.net.download", side_effect=only_small):
+        small = _send(
+            context_factory, setup, page=ARTWORK, image=_pixiv_small(0)
+        )
+    assert _sources(small["items"][0]) == [ARTWORK, _pixiv_small(0)]
+    assert small["smallCopy"] is True
+    with patch("pinako.func.gallery_dl.fetch", side_effect=_pixiv_fetch(3)):
+        original = _send(
+            context_factory, setup, page=ARTWORK, image=_pixiv_small(0)
+        )
+    assert _sources(original["items"][0]) == _pixiv_files(3)[0].sources
+
+
+def test_small_pixiv_copy_sent_by_the_browser_is_flagged(
+    context_factory, setup, read_asset
+):
+    result = _send(
+        context_factory,
+        setup,
+        page=ARTWORK,
+        image=_pixiv_small(0),
+        contentToken=file_uploads.save(read_asset("png.png")),
+    )
+    assert result["smallCopy"] is True
+
+
+def test_avatar_on_an_artwork_page_is_saved_itself(context_factory, setup):
+    avatar = "https://i.pximg.net/user-profile/%s9_ab_170.jpg" % PIXIV_DATE
+    with patch("pinako.func.gallery_dl.fetch") as fetch, patch(
+        "pinako.func.net.download", return_value=_png(200)
+    ):
+        result = _send(context_factory, setup, page=ARTWORK, image=avatar)
+    fetch.assert_not_called()
+    assert _sources(result["items"][0]) == [ARTWORK, avatar]

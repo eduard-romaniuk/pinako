@@ -133,6 +133,11 @@ def test_download_sends_user_agent_and_referer(server, config_injector):
     headers = json.loads(net.download(url))
     assert headers["User-Agent"] == "pinako-test"
     assert headers["Referer"] == url
+    headers = json.loads(
+        net.download(url, referer="https://a.test/", user_agent="browser")
+    )
+    assert headers["User-Agent"] == "browser"
+    assert headers["Referer"] == "https://a.test/"
 
 
 def test_no_webhooks(config_injector):

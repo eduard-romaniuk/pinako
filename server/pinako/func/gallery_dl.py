@@ -29,7 +29,7 @@ from PIL import Image as PILImage
 
 import pinako.func.images  # noqa: F401 (registers HEIF/AVIF)
 from pinako import config, errors, model
-from pinako.func import autotag, mime, net, util
+from pinako.func import autotag, mime, net, pixiv, util
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,12 @@ BUILTIN_OPTIONS = {
         "moebooru": {"tags": True},
         # artist commentary for the description
         "danbooru": {"ugoira": False, "metadata": ["artist_commentary"]},
-        "pixiv": {"ugoira": False, "captions": True},
+        # image_url tells an artwork's images apart
+        "pixiv": {
+            "ugoira": False,
+            "captions": True,
+            "metadata-url": "image_url",
+        },
     }
 }
 # where sites keep the artist's own text: (title key, text key, is HTML)
@@ -126,6 +131,15 @@ class FetchedFile:
     # the file's name on the site, without extension ("12345678_p0"), to
     # tell which of a post's files someone picked in the browser
     site_name: str = ""
+
+    @property
+    def saved_from(self) -> Optional[str]:
+        """The source that tells whether this file was saved before: the
+        post's page, or on Pixiv the image's own address, since an artwork
+        can have many images."""
+        if self.site == "pixiv":
+            return self.sources[-1]
+        return self.sources[0] if self.sources else None
 
 
 def _cfg() -> Dict[str, Any]:
@@ -415,6 +429,8 @@ def sources_from_metadata(meta: Dict[str, Any], url: str) -> List[str]:
     """The post's page first, then the original source it names."""
     ret = []
     category = meta.get("category")
+    if category == "pixiv" and meta.get("id") and meta.get("image_url"):
+        return [pixiv.artwork_url(str(meta["id"])), meta["image_url"]]
     if category in POST_URLS and meta.get("id"):
         ret.append(POST_URLS[category] % meta["id"])
     else:
@@ -631,8 +647,30 @@ def _read_files(folder: str, url: str) -> Tuple[List[FetchedFile], int]:
     return ret, skipped
 
 
+def _from_pixiv(file: pixiv.PixivFile) -> FetchedFile:
+    name = file.url.rsplit("/", 1)[-1]
+    artwork = pixiv.image_of(file.url)[0]
+    meta = {"id": artwork, **file.meta, "image_url": file.url}
+    return FetchedFile(
+        content=file.content,
+        name=name,
+        sources=sources_from_metadata(meta, file.url),
+        site="pixiv",
+        description=description_from_metadata(meta),
+        site_name=os.path.splitext(name)[0],
+    )
+
+
+def pixiv_original(image: str) -> FetchedFile:
+    """The original of a Pixiv image, from the address of a smaller copy
+    alone."""
+    return _from_pixiv(pixiv.download_original(image))
+
+
 def _direct(url: str) -> FetchedFile:
-    content = net.download(url)
+    # Pixiv's image server only answers requests that come from Pixiv
+    referer = pixiv.REFERER if pixiv.is_pixiv_image(url) else None
+    content = net.download(url, referer=referer)
     if not mime.is_image(mime.get_mime_type(content)):
         raise UnsupportedUrlError(
             "This link is neither an image nor a page gallery-dl supports."
@@ -674,8 +712,24 @@ class Entry:
 
 def list_entries(url: str, first: int, count: int) -> Tuple[List[Entry], int]:
     """The images first..first+count-1 of a page, without downloading
-    them (gallery-dl --resolve-json), and how many files it listed,
-    videos it leaves out included."""
+    them, and how many files it listed, videos it leaves out included."""
+    try:
+        return _list_entries(url, first, count)
+    except GalleryDlError:
+        if not pixiv.artwork_of(url):
+            raise
+    try:
+        total = pixiv.count_images(url)
+    except pixiv.PixivError as ex:
+        raise GalleryDlError(str(ex)) from ex
+    indexes = range(first, min(first + count, total + 1))
+    return [Entry(i, None, None) for i in indexes], len(indexes)
+
+
+def _list_entries(
+    url: str, first: int, count: int
+) -> Tuple[List[Entry], int]:
+    """list_entries with gallery-dl (--resolve-json)."""
     lib = _usable_lib()
     with tempfile.TemporaryDirectory(prefix="pinako-gdl-") as folder:
         args = _config_args(folder) + [
@@ -742,6 +796,21 @@ def list_entries(url: str, first: int, count: int) -> Tuple[List[Entry], int]:
     return entries, position
 
 
+def _fetch_pixiv(
+    url: str, first: int, count: Optional[int], indexes: Optional[List[int]]
+) -> List[FetchedFile]:
+    wanted = indexes or list(range(first, first + (count or max_files())))
+    try:
+        files = pixiv.fetch(
+            url, wanted, timeout=float(_cfg().get("timeout") or 120)
+        )
+    except (pixiv.PixivError, net.DownloadError) as ex:
+        raise GalleryDlError(str(ex)) from ex
+    if not files and first == 1:
+        raise GalleryDlError("This Pixiv artwork has no such image.")
+    return [_from_pixiv(file) for file in files]
+
+
 def fetch(
     url: str,
     first: int = 1,
@@ -777,6 +846,11 @@ def fetch(
             raise GalleryDlError(
                 "Nothing to import: Pinako stores images only."
             )
+        if result.returncode != 0 and (
+            pixiv.artwork_of(url) or pixiv.image_of(url)
+        ):
+            # most likely no Pixiv login in config.json
+            return _fetch_pixiv(url, max(1, first), count, indexes), 0
         if result.returncode != 0:
             raise GalleryDlError(_error_from(result))
         raise GalleryDlError("gallery-dl found no images at this URL.")

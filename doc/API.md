@@ -1279,6 +1279,11 @@ data.
     true when gallery-dl knew `page` but couldn't tell which of its posts
     `image` is, so the saved file is likely a smaller copy.
 
+    An image of a Pixiv artwork, at any size and on any page, is saved as its
+    original, found from the artwork's number in its address. No Pixiv login
+    is needed. If Pixiv doesn't give the original, `image` is saved as shown
+    and `smallCopy` is true.
+
     When Pinako can't download it (the site needs a login, blocks servers,
     or the link expired), the answer is `SiteFetchError`. If
     `canSendFromBrowser` is true, the browser can download the image itself,
@@ -1288,7 +1293,9 @@ data.
     Before saving, Pinako looks for what the library already has, Trash
     included: an item with the same file, or, unless `force` is true, an
     item that has the post's page (for files gallery-dl found) or the
-    image's address among its sources. Addresses are compared without
+    image's address among its sources. For Pixiv, where an artwork can have
+    many images, it is the original image's address: a smaller copy saved
+    earlier doesn't count. Addresses are compared without
     `http(s)://`, `www.`, `m.` and a trailing `/`. Those land in
     `alreadySaved` instead of being saved again. With `image` and no
     `force`, the image's address and `link` are checked before anything is
