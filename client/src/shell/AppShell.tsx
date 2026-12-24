@@ -10,6 +10,7 @@ import s from './AppShell.module.css';
 import { Toaster } from '@/components/ui/Toast';
 import { AutoTagsDialog } from '@/features/folders/AutoTagsDialog';
 import { GoToDialog } from '@/features/goto/GoToDialog';
+import { useLostUploads } from '@/features/upload/useLostUploads';
 import { KeyOf } from '@/components/ui/KeyOf';
 import { Cheatsheet } from './Cheatsheet';
 import { GlobalDrop } from './GlobalDrop';
@@ -26,6 +27,7 @@ export function AppShell() {
   const drawerOpen = useDrawerOpen();
   useApplyTransparentBg();
   useBackGuard();
+  useLostUploads(session?.user);
 
   if (!session) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;

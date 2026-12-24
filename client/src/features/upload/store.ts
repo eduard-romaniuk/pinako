@@ -1,10 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { post, postWithProgress } from '@/api/client';
+import { getSession } from '@/api/session';
 import type { Folder, MicroItem, Item } from '@/api/types';
 import { invalidateLibrary } from '@/features/items/bulk';
 import { readAccountPref, subscribeAccountPrefs, writeAccountPref } from '@/lib/accountPrefs';
 import { ART_EXTENSIONS, hasArtExtension } from '@/lib/artFiles';
+import { isTouch } from '@/lib/device';
+import { keep, takeLost } from './keep';
+import { guarded, isCutOff, reasonOf } from './request';
 import { childNamed, clashFor, dirsOf, freeName, isHidden, type Clash } from './tree';
 
 export type UploadStatus = 'fetching' | 'checking' | 'ready' | 'duplicate' | 'uploading' | 'done' | 'failed';
@@ -140,6 +144,7 @@ subscribeAccountPrefs(() => {
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => {
   state = { ...state, ...next };
+  if (isTouch()) keep(state.queue, state.options, getSession()?.user);
   listeners.forEach((l) => l());
 };
 const patch = (id: string, changes: Partial<QueuedFile>) =>
@@ -259,20 +264,29 @@ async function check(id: string) {
   const it = find(id);
   if (!it?.file) return;
   try {
-    const { token } = await postWithProgress<{ token: string }>('/uploads', { content: it.file }, undefined, (f) =>
-      patch(id, { progress: Math.max(0.001, f) }),
+    const { token } = await guarded((signal, alive) =>
+      postWithProgress<{ token: string }>(
+        '/uploads',
+        { content: it.file! },
+        undefined,
+        (f) => {
+          alive();
+          patch(id, { progress: Math.max(0.001, f) });
+        },
+        signal,
+      ),
     );
     if (!find(id)) return;
     patch(id, { token });
     await reverseSearch(id, token);
   } catch (e) {
-    if (find(id)) patch(id, { status: 'failed', error: e instanceof Error ? e.message : String(e), progress: 0 });
+    if (find(id)) patch(id, { status: 'failed', error: reasonOf(e), progress: 0 });
   }
 }
 
 /** Look for the same or a similar image in the library. */
 async function reverseSearch(id: string, token: string) {
-  const res = await post<SearchResult>('/items/reverse-search', { body: { contentToken: token } });
+  const res = await guarded((signal) => post<SearchResult>('/items/reverse-search', { body: { contentToken: token }, signal }));
   if (!find(id)) return;
   patch(id, {
     status: res.exactItem ? 'duplicate' : 'ready',
@@ -285,6 +299,18 @@ async function reverseSearch(id: string, token: string) {
   });
 }
 
+/** Check a file the server already has; it forgets them after a while, and then the file is sent (or fetched) again. */
+async function checkAgain(id: string, token: string) {
+  patch(id, { status: 'checking', error: undefined, progress: 0.001 });
+  try {
+    await reverseSearch(id, token);
+  } catch (e) {
+    if (!find(id)) return;
+    patch(id, { status: 'failed', error: reasonOf(e), token: isCutOff(e) ? token : undefined, progress: 0 });
+    if (!isCutOff(e)) uploads.retry(id);
+  }
+}
+
 /** The http(s) links in a piece of text (one per line or space-separated). */
 export function linksIn(text: string): string[] {
   const found = text.match(/https?:\/\/[^\s<>"']+/gi) ?? [];
@@ -294,10 +320,13 @@ export function linksIn(text: string): string[] {
 /** A short label for a URL: host and path, without the scheme. */
 export const urlLabel = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
 
+/** Fetching a post with many images takes the server a while, and it says nothing meanwhile. */
+const FETCH_SILENCE = 180_000;
+
 /** Ask the server to fetch a URL; the placeholder row becomes one row per image. */
 async function fetchUrl(id: string, url: string) {
   try {
-    const res = await post<ImportResult>('/uploads/from-url', { body: { url } });
+    const res = await guarded((signal) => post<ImportResult>('/uploads/from-url', { body: { url }, signal }), FETCH_SILENCE);
     if (!find(id)) return;
     if (!res.files.length) throw new Error('Nothing to import at this URL.');
     const rows: QueuedFile[] = res.files.map((f, i) => ({
@@ -326,12 +355,12 @@ async function fetchUrl(id: string, url: string) {
     await Promise.all(
       rows.map((r) =>
         reverseSearch(r.id, r.token!).catch((e) => {
-          if (find(r.id)) patch(r.id, { status: 'failed', error: e instanceof Error ? e.message : String(e), progress: 0 });
+          if (find(r.id)) patch(r.id, { status: 'failed', error: reasonOf(e), progress: 0 });
         }),
       ),
     );
   } catch (e) {
-    if (find(id)) patch(id, { status: 'failed', error: e instanceof Error ? e.message : String(e), progress: 0 });
+    if (find(id)) patch(id, { status: 'failed', error: reasonOf(e), progress: 0 });
   }
 }
 
@@ -446,10 +475,10 @@ export const uploads = {
           patch(it.id, { status: 'uploading', progress: 0 });
           try {
             const target = await resolveFolder(group!, it.dir ?? []);
-            await post(`/folder/${target}/items`, { body: { items: [it.exact!.id] } });
+            await guarded((signal) => post(`/folder/${target}/items`, { body: { items: [it.exact!.id] }, signal }));
             patch(it.id, { status: 'done', itemId: it.exact!.id, filedExisting: true, progress: 1 });
           } catch (e) {
-            patch(it.id, { status: 'failed', error: e instanceof Error ? e.message : String(e), progress: 0 });
+            patch(it.id, { status: 'failed', error: reasonOf(e), progress: 0 });
           }
           continue;
         }
@@ -467,16 +496,27 @@ export const uploads = {
           };
           let created: Item;
           if (it.token) {
-            created = await post<Item>('/items/', { body: { ...body, contentToken: it.token } });
+            created = await guarded((signal) => post<Item>('/items/', { body: { ...body, contentToken: it.token }, signal }));
           } else if (it.file) {
-            created = await postWithProgress<Item>('/items/', { content: it.file }, body, (f) => patch(it.id, { progress: f }));
+            created = await guarded((signal, alive) =>
+              postWithProgress<Item>(
+                '/items/',
+                { content: it.file! },
+                body,
+                (f) => {
+                  alive();
+                  patch(it.id, { progress: f });
+                },
+                signal,
+              ),
+            );
           } else {
             throw new Error('The fetched file expired. Retry to fetch it again.');
           }
           patch(it.id, { status: 'done', itemId: created.id, progress: 1 });
         } catch (e) {
           // Tokens expire; a failed file can be retried with its file.
-          patch(it.id, { status: 'failed', error: e instanceof Error ? e.message : String(e), token: undefined, progress: 0 });
+          patch(it.id, { status: 'failed', error: reasonOf(e), token: isCutOff(e) ? it.token : undefined, progress: 0 });
         }
       }
     };
@@ -488,10 +528,29 @@ export const uploads = {
     }
   },
 
+  retryAll() {
+    for (const it of state.queue) if (canRetry(it)) uploads.retry(it.id);
+  },
+
+  /** Bring back the files that were not uploaded when Pinako was last closed. Returns how many. */
+  async restore(user: string): Promise<number> {
+    if (!isTouch()) return 0;
+    const lost = await takeLost(user);
+    if (!lost) return 0;
+    const entries = lost.entries.map((it) =>
+      it.file && !it.preview && !hasArtExtension(it.file.name) ? { ...it, preview: URL.createObjectURL(it.file) } : it,
+    );
+    const { folderId, commonTags } = lost;
+    set({ queue: [...entries, ...state.queue], ...(state.queue.length ? {} : { options: { ...state.options, folderId, commonTags } }) });
+    return entries.length;
+  },
+
   retry(id: string) {
     const it = find(id);
     if (!it) return;
-    if (it.file && isAccepted(it.file)) {
+    if (it.token) {
+      void checkAgain(id, it.token);
+    } else if (it.file && isAccepted(it.file)) {
       patch(id, { status: 'checking', error: undefined, token: undefined, progress: 0 });
       pump();
     } else if (it.url) {
@@ -501,6 +560,9 @@ export const uploads = {
     }
   },
 };
+
+/** Whether Retry can do something about an entry. */
+export const canRetry = (it: QueuedFile) => it.status === 'failed' && !!(it.file || it.url) && !it.error?.startsWith('Not an image');
 
 /** Files from a drop, with the folders they sat in for dropped folders. */
 export async function filesFromDrop(dt: DataTransfer): Promise<DroppedFile[]> {
