@@ -266,7 +266,8 @@ input.nameGenerated {
 }
 
 :global([data-phone]) .page {
-  grid-template-columns: 1fr;
+  /* minmax: a long file name must not widen the page */
+  grid-template-columns: minmax(0, 1fr);
   height: auto;
 }
 /* no item: the message stays centred in the window */

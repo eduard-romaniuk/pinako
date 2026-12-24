@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { useCan } from '@/api/queries';
 import { cx } from '@/components/ui';
@@ -63,11 +64,17 @@ export function SettingsPage() {
   const all = visible.flatMap((g) => g.entries);
   const current = (all.find((x) => x.id === params.get('section'))?.id ?? 'look') as Section;
 
+  // On a phone the sections are a row that scrolls: keep the open one in view.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [current]);
+
   return (
     <Page width="column">
       <PageHeader title="Settings" />
       <div className={s.layout}>
-        <nav aria-label="Settings sections" className={s.nav}>
+        <nav ref={nav} aria-label="Settings sections" className={s.nav}>
           {visible.map((g) => (
             <div key={g.label ?? 'personal'} className={s.navGroup} role="group" aria-label={g.label ?? 'Personal'}>
               {g.label && <span className={s.navLabel}>{g.label}</span>}
