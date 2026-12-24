@@ -23,6 +23,7 @@ import { useTagCategories } from '@/features/search/FiltersPanel';
 import { practiceHref } from '@/features/practice/source';
 import { TagInput } from '@/features/tags/TagInput';
 import { confirmDeleteForever, deleteForever, moveToTrash } from '@/features/items/trash';
+import { useIsTouch } from '@/lib/device';
 import { formatBytes, formatDate, plural } from '@/lib/format';
 import { thumbSrc } from '@/lib/media';
 import { usePrefGroupGeneral } from '@/lib/prefs';
@@ -61,6 +62,7 @@ export function SelectionInspector({ items, context, onClear }: { items: ListIte
   const categories = useTagCategories().data ?? [];
   const [groupGeneral] = usePrefGroupGeneral();
   const zip = useZipDownload();
+  const touch = useIsTouch();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -128,7 +130,7 @@ export function SelectionInspector({ items, context, onClear }: { items: ListIte
 
       <div className={s.actions} role="toolbar" aria-label="Selected items">
         <Action
-          label={tooMany ? `Zips hold at most ${MAX_ITEMS.toLocaleString('en-US')} items` : 'Download zip'}
+          label={tooMany ? `Zips hold at most ${MAX_ITEMS.toLocaleString('en-US')} items` : touch ? 'Save to device (zip)' : 'Download zip'}
           disabled={tooMany || zip.busy}
           onClick={() => zip.download({ items: ids, name: `pinako-${n}-items` })}
         >

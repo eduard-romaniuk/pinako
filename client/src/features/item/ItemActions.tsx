@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, Copy, Crop, Download, FileImage, Loader2, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
+import { Archive, Copy, Crop, Download, FileImage, Loader2, RotateCcw, Share2, Sparkles, Trash2, X } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useCan, useInfo } from '@/api/queries';
 import type { Item } from '@/api/types';
@@ -10,7 +10,9 @@ import { bulk, invalidateLibrary } from '@/features/items/bulk';
 import { confirmDeleteForever, deleteForever, moveToTrash } from '@/features/items/trash';
 import { copyImageWithToast } from '@/features/share/actions';
 import { canCopy, canCopyImage, copyImageLabel, copyImageUnavailable, fileName } from '@/features/share/share';
+import { canShareFiles, shareItems } from '@/features/share/shareOut';
 import { artFormat } from '@/lib/artFiles';
+import { useIsTouch } from '@/lib/device';
 import { mediaUrl } from '@/lib/media';
 import { itemKey } from './api';
 import { ThumbnailDialog } from './ThumbnailDialog';
@@ -122,7 +124,7 @@ function AutotagButton({ item, disabled }: { item: Item; disabled: boolean }) {
 
 /**
  * The item's actions as icon buttons: auto-tag,
- * copy, download, thumbnail, file, Trash.
+ * copy, download, share, thumbnail, file, Trash.
  */
 export function ItemActions({
   item,
@@ -143,6 +145,9 @@ export function ItemActions({
   const closeThumb = useCallback(() => setThumbOpen(false), []);
   const download = fileName(item);
   const art = artFormat(item.mimeType);
+  const touch = useIsTouch();
+  const downloadLabel = touch ? 'Save to device' : art ? `Download ${art.badge}` : 'Download';
+  const previewLabel = touch ? 'Save preview image to device' : 'Download preview image';
   const copyLabel = canCopyImage() ? `${copyImageLabel(item)} (Ctrl+C)` : copyImageUnavailable;
   return (
     <>
@@ -152,17 +157,22 @@ export function ItemActions({
           <Copy size={15} aria-hidden />
         </IconButton>
       </Tooltip>
-      <Tooltip label={art ? `Download ${art.badge}` : 'Download'} align="right">
-        <a href={mediaUrl(item.contentUrl)} download={download} aria-label={art ? `Download ${art.badge}` : 'Download'} className={s.iconLink}>
+      <Tooltip label={downloadLabel} align="right">
+        <a href={mediaUrl(item.contentUrl)} download={download} aria-label={downloadLabel} className={s.iconLink}>
           <Download size={15} aria-hidden />
         </a>
       </Tooltip>
       {art && item.previewUrl && (
-        <Tooltip label="Download preview image" align="right">
-          <a href={mediaUrl(item.previewUrl)} download={`${download.replace(/\.[^.]+$/, '')}.png`} aria-label="Download preview image" className={s.iconLink}>
+        <Tooltip label={previewLabel} align="right">
+          <a href={mediaUrl(item.previewUrl)} download={`${download.replace(/\.[^.]+$/, '')}.png`} aria-label={previewLabel} className={s.iconLink}>
             <FileImage size={15} aria-hidden />
           </a>
         </Tooltip>
+      )}
+      {touch && canShareFiles() && (
+        <ActionButton label="Share" onClick={() => shareItems([item])}>
+          <Share2 size={15} aria-hidden />
+        </ActionButton>
       )}
       {canThumbnail && !item.trashedTime && (
         <ActionButton label="Thumbnail" onClick={() => setThumbOpen(true)}>
