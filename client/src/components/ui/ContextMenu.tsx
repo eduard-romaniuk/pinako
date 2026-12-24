@@ -223,7 +223,7 @@ function SliderRow({ item, slider, onHover }: { item: MenuItem; slider: NonNulla
       <div className={s.menuSliderHead}>
         {item.icon}
         <span className={s.menuLabel}>{item.label}</span>
-        <span className={cx(s.menuShortcut, 'key-hint')}>{slider.format ? slider.format(value) : value}</span>
+        <span className={s.menuShortcut}>{slider.format ? slider.format(value) : value}</span>
       </div>
       <input
         type="range"
