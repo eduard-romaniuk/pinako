@@ -10,6 +10,7 @@ import { blockBrowserMenu } from './lib/contextMenu';
 import { watchLongPress } from './lib/longPress';
 import { installCheatsheetKeys, loadKeyboardLayout } from './lib/shortcuts';
 import { setUpAccountPrefs } from './lib/accountPrefsSetup';
+import { registerShareWorker } from './features/share-in/received';
 import { applyTheme, followAccountTheme } from './lib/theme';
 
 setUpAccountPrefs();
@@ -19,6 +20,7 @@ blockBrowserMenu();
 watchLongPress();
 installCheatsheetKeys();
 loadKeyboardLayout();
+registerShareWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -12,6 +12,10 @@ describe('linksIn', () => {
     expect(linksIn('see http://a.example/x http://a.example/x and ftp://b')).toEqual(['http://a.example/x']);
     expect(linksIn('no links here')).toEqual([]);
   });
+  it('leaves out the sentence around a link', () => {
+    expect(linksIn('Seen on https://a.example/x. (more: https://b.example/y), or 「https://c.example/z」')).toEqual(['https://a.example/x', 'https://b.example/y', 'https://c.example/z']);
+    expect(linksIn('https://en.wikipedia.org/wiki/Bow_(ship)')).toEqual(['https://en.wikipedia.org/wiki/Bow_(ship)']);
+  });
 });
 
 describe('urlLabel', () => {

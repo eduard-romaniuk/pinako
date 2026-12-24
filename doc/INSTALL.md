@@ -122,9 +122,14 @@ In Chrome on Android, open Pinako and choose **Install app** (or **Add to
 home screen**, then **Install**) in Chrome's menu. Pinako then has its own
 icon and opens without the browser's bars.
 
+Installed, it is also in Android's Share menu: share an image, or the link of
+a post on Pixiv, X and other sites, to Pinako, pick a folder and tags, and
+save. A link is fetched like on the Upload page: the original image, with its
+source.
+
 This needs HTTPS with a certificate the phone trusts, for example from a
 [reverse proxy](#behind-a-reverse-proxy-optional). Without it Pinako works in
-the browser, but can't be installed. If you only had a shortcut
+the browser, but can't be installed or shared to. If you only had a shortcut
 to Pinako on the home screen, remove it and install the app.
 
 ## Updating

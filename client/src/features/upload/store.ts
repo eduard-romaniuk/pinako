@@ -7,7 +7,7 @@ import { invalidateLibrary } from '@/features/items/bulk';
 import { readAccountPref, subscribeAccountPrefs, writeAccountPref } from '@/lib/accountPrefs';
 import { ART_EXTENSIONS, hasArtExtension } from '@/lib/artFiles';
 import { isTouch } from '@/lib/device';
-import { keep, takeLost } from './keep';
+import { isHeld, keep, takeLost } from './keep';
 import { guarded, isCutOff, reasonOf } from './request';
 import { childNamed, clashFor, dirsOf, freeName, isHidden, type Clash } from './tree';
 
@@ -52,6 +52,10 @@ export interface QueuedFile {
   groupId?: string;
   /** Subfolders inside the dropped folder ([] for files at its top). */
   dir?: string[];
+  /** The share from another app it came with. It isn't uploaded before it has an `into`. */
+  share?: string;
+  /** Where it goes, when that was chosen on the share screen and not on the Upload page. */
+  into?: Destination;
 }
 
 /** A dropped folder: its tree is recreated as Pinako folders on upload. */
@@ -103,10 +107,13 @@ export interface ImportResult {
   skipped: number;
 }
 
-export interface UploadOptions {
+export interface Destination {
   /** null: the Inbox. */
   folderId: number | null;
   commonTags: string[];
+}
+
+export interface UploadOptions extends Destination {
   /** Queue auto-tagging for each new item (remembered). */
   autotag: boolean;
   /** With autotag: also look up on SauceNAO (remembered). */
@@ -320,8 +327,19 @@ async function checkAgain(id: string, token: string) {
 
 /** The http(s) links in a piece of text (one per line or space-separated). */
 export function linksIn(text: string): string[] {
-  const found = text.match(/https?:\/\/[^\s<>"']+/gi) ?? [];
-  return [...new Set(found)];
+  const found = text.match(/https?:\/\/[^\s<>"'「」『』【】（）、。，]+/gi) ?? [];
+  return [...new Set(found.map(withoutSentence))];
+}
+
+/** Takes off what belongs to the sentence around a link: a full stop, or a bracket opened before it. */
+function withoutSentence(link: string): string {
+  for (;;) {
+    const last = link.at(-1)!;
+    const open = { ')': '(', ']': '[' }[last];
+    const stray = open ? link.split(last).length > link.split(open).length : '.,;:!?…'.includes(last);
+    if (!stray) return link;
+    link = link.slice(0, -1);
+  }
 }
 
 /** A short label for a URL: host and path, without the scheme. */
@@ -336,7 +354,10 @@ async function fetchUrl(id: string, url: string) {
     const res = await guarded((signal) => post<ImportResult>('/uploads/from-url', { body: { url }, signal }), FETCH_SILENCE);
     if (!find(id)) return;
     if (!res.files.length) throw new Error('Nothing to import at this URL.');
+    const { share, into } = find(id)!;
     const rows: QueuedFile[] = res.files.map((f, i) => ({
+      share,
+      into,
       id: i === 0 ? id : newId(),
       url,
       token: f.token,
@@ -376,12 +397,31 @@ export const uploads = {
     return uploads.addDropped([...files].map((file) => ({ file, path: [] })), false);
   },
 
+  /** Queue what another app shared: images, with the link they came with as their source, or else the links' images. */
+  addShare(share: string, files: File[], links: string[]) {
+    if (files.length) uploads.addDropped(files.map((file) => ({ file, path: [] })), false, { share, sources: links.length ? links : undefined });
+    else links.forEach((l) => uploads.addUrl(l, share));
+  },
+
+  /** Take a share that wasn't saved off the queue again. */
+  dropShare(share: string) {
+    const held = state.queue.filter((it) => it.share === share && isHeld(it));
+    for (const it of held) if (it.preview) URL.revokeObjectURL(it.preview);
+    if (held.length) setQueue(state.queue.filter((it) => !held.includes(it)));
+  },
+
+  /** Upload what is ready of a share. */
+  saveShare(share: string, into: Destination, qc: QueryClient, folders: Folder[]) {
+    set({ queue: state.queue.map((it) => (it.share === share && it.status !== 'done' && it.status !== 'uploading' ? { ...it, into } : it)) });
+    return uploads.uploadAll(qc, folders);
+  },
+
   /**
    * Queue dropped or picked files. Files from a folder form a group per
    * top folder; with `keepTree` false (no right to create folders) they
    * are uploaded as loose files.
    */
-  addDropped(files: DroppedFile[], keepTree: boolean) {
+  addDropped(files: DroppedFile[], keepTree: boolean, extra: Pick<QueuedFile, 'share' | 'sources'> = {}) {
     const added: QueuedFile[] = [];
     const groups: UploadGroup[] = [];
     for (const { file, path } of files) {
@@ -410,6 +450,7 @@ export const uploads = {
         progress: 0,
         similar: [],
         ...(groupId ? { groupId, dir: path.slice(1) } : {}),
+        ...extra,
       };
       added.push(entry);
       if (preview) readSize(preview).then((size) => size && find(entry.id) && patch(entry.id, size));
@@ -420,9 +461,9 @@ export const uploads = {
   },
 
   /** Add an image link or a post page (Danbooru, Gelbooru, ...); the server fetches it. */
-  addUrl(url: string) {
+  addUrl(url: string, share?: string) {
     const id = newId();
-    set({ queue: [...state.queue, { id, url, name: urlLabel(url), tags: [], status: 'fetching', progress: 0, similar: [] }] });
+    set({ queue: [...state.queue, { id, url, name: urlLabel(url), tags: [], status: 'fetching', progress: 0, similar: [], share }] });
     void fetchUrl(id, url);
   },
 
@@ -465,7 +506,8 @@ export const uploads = {
   /** Create items for every ready file, two at a time. Exact duplicates are skipped. */
   async uploadAll(qc: QueryClient, folders: Folder[]) {
     if (state.running) return;
-    const { folderId, commonTags, autotag, saucenao } = state.options;
+    const { options } = state;
+    const { folderId, autotag, saucenao } = options;
     if (blockedGroups(state.groups, folders, folderId).length) return;
     set({ running: true });
     const resolveFolder = folderResolver(folders, folderId, (name, parent) =>
@@ -474,7 +516,7 @@ export const uploads = {
     const groupOf = (it: QueuedFile) => (it.groupId ? state.groups.find((g) => g.id === it.groupId && !g.flat) : undefined);
     const work = async () => {
       for (;;) {
-        const it = state.queue.find((x) => x.status === 'ready' || (x.status === 'duplicate' && !!groupOf(x)));
+        const it = state.queue.find((x) => (x.status === 'ready' && !isHeld(x)) || (x.status === 'duplicate' && !!groupOf(x)));
         if (!it) return;
         const group = groupOf(it);
         if (it.status === 'duplicate') {
@@ -491,8 +533,9 @@ export const uploads = {
         }
         patch(it.id, { status: 'uploading', progress: 0 });
         try {
-          const target = group ? await resolveFolder(group, it.dir ?? []) : folderId;
-          const tags = [...new Set([...commonTags, ...it.tags])];
+          const own = it.into ?? options;
+          const target = group ? await resolveFolder(group, it.dir ?? []) : own.folderId;
+          const tags = [...new Set([...own.commonTags, ...it.tags])];
           const body: Record<string, unknown> = {
             tags,
             ...(it.fileName ? { name: it.fileName } : {}),
