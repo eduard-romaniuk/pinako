@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, ChevronDown, ChevronRight, ExternalLink, Folder as FolderIcon, Globe, Image as ImageIcon, Link2, RotateCcw, Upload, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { AlertTriangle, Camera, Check, ChevronDown, ChevronRight, ExternalLink, FileImage, Folder as FolderIcon, Globe, Image as ImageIcon, Link2, RotateCcw, Upload, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useCan, useFolders, useInfo, useMe } from '@/api/queries';
 import { Button, cx, EmptyState, MiddleEllipsis, Select, Spinner, TextField } from '@/components/ui';
+import { ContextMenu, type MenuItem } from '@/components/ui/ContextMenu';
 import { Page, PageHeader } from '@/components/ui/PageHeader';
 import { artBadgeOfFile } from '@/lib/artFiles';
 import { formatBytes } from '@/lib/format';
@@ -16,6 +17,7 @@ import { thumbSrc } from '@/lib/media';
 import { useVisibleArea } from '@/lib/visibleArea';
 import {
   ACCEPT,
+  TOUCH_ACCEPT,
   blockedGroups,
   canRetry,
   filesFromDrop,
@@ -114,9 +116,7 @@ export function UploadPage() {
   );
 
   const choose = touch ? (
-    <Button className={s.choose} icon={<ImageIcon size={20} strokeWidth={1.8} aria-hidden />} onClick={() => fileInput.current?.click()}>
-      Choose photos or files
-    </Button>
+    <TouchPicker />
   ) : (
     <div
       // Once files are queued it shrinks to one row, so the queue starts near the top.
@@ -259,7 +259,7 @@ export function UploadPage() {
     </ul>
   );
 
-  const filePicker = (
+  const filePicker = !touch && (
     <input
       ref={fileInput}
       type="file"
@@ -372,6 +372,43 @@ function UploadBar({ children }: { children: ReactNode }) {
     <div className={s.uploadBar} data-upload-bar>
       {children}
     </div>
+  );
+}
+
+/** Touch: one button that asks where the images are, each with Android's own picker. */
+function TouchPicker() {
+  const gallery = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const add = (e: ChangeEvent<HTMLInputElement>) => {
+    uploads.addFiles([...(e.target.files ?? [])]);
+    e.target.value = '';
+  };
+  const items: MenuItem[] = [
+    { label: 'Gallery', icon: <ImageIcon size={16} aria-hidden />, onSelect: () => gallery.current?.click() },
+    { label: 'Camera', icon: <Camera size={16} aria-hidden />, onSelect: () => camera.current?.click() },
+    { label: 'Files', icon: <FileImage size={16} aria-hidden />, onSelect: () => files.current?.click() },
+  ];
+  return (
+    <>
+      <Button
+        className={s.choose}
+        icon={<ImageIcon size={20} strokeWidth={1.8} aria-hidden />}
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 4 });
+        }}
+      >
+        Choose photos or files
+      </Button>
+      <input ref={gallery} type="file" multiple accept={TOUCH_ACCEPT.gallery} hidden onChange={add} />
+      <input ref={camera} type="file" accept={TOUCH_ACCEPT.camera} capture="environment" hidden onChange={add} />
+      <input ref={files} type="file" multiple accept={TOUCH_ACCEPT.files} hidden onChange={add} />
+      {at && <ContextMenu at={at} label="Choose from" items={items} onClose={() => setAt(null)} />}
+    </>
   );
 }
 

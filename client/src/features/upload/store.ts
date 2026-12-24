@@ -230,6 +230,13 @@ const newId = () => `u${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/heif', 'image/heic'];
 
+/**
+ * What each touch picker asks for. Android shows its gallery only when nothing
+ * but images is asked for, and leaves out the camera only when no image type
+ * is named; what isn't an image is refused after picking.
+ */
+export const TOUCH_ACCEPT = { gallery: IMAGE_TYPES.join(','), camera: 'image/*', files: 'application/octet-stream' };
+
 /** For the file picker's `accept`. */
 export const ACCEPT = [...IMAGE_TYPES, ...ART_EXTENSIONS];
 
