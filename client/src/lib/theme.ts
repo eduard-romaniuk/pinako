@@ -23,6 +23,9 @@ export function applyTheme() {
   const choice = getTheme();
   const resolved = choice === 'system' ? (media.matches ? 'light' : 'dark') : choice;
   document.documentElement.dataset.theme = resolved;
+  // Android's status bar over the installed app
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (bar) bar.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   try {
     localStorage.setItem(KEY, choice);
   } catch {

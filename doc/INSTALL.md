@@ -116,6 +116,17 @@ which brings the server and the database with it:
 docker compose up -d client
 ```
 
+## On a phone or tablet
+
+In Chrome on Android, open Pinako and choose **Install app** (or **Add to
+home screen**, then **Install**) in Chrome's menu. Pinako then has its own
+icon and opens without the browser's bars.
+
+This needs HTTPS with a certificate the phone trusts, for example from a
+[reverse proxy](#behind-a-reverse-proxy-optional). Without it Pinako works in
+the browser, but can't be installed. If you only had a shortcut
+to Pinako on the home screen, remove it and install the app.
+
 ## Updating
 
 Settings -> About shows administrators which version runs, what changed in
