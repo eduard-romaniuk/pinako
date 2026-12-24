@@ -1,9 +1,10 @@
-import { Ellipsis, Folder, RotateCcw, Tag, Trash2, X } from 'lucide-react';
+import { Ellipsis, Folder, RotateCcw, Share2, Tag, Trash2, X } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { useCan } from '@/api/queries';
 import { cx } from '@/components/ui';
 import { BarButton, PhoneBarFrame } from '@/components/ui/PhoneBar';
 import { useItemMenu } from '@/features/share/ItemMenu';
+import { canShareFiles, shareItems } from '@/features/share/shareOut';
 import { useIsPhone } from '@/lib/device';
 import type { ListContext } from './listContext';
 import s from './SelectionBars.module.css';
@@ -76,6 +77,7 @@ export function SelectionActions({
     <div className={s.actions} role="toolbar" aria-label="Selected items" data-selection-bar>
       {!trash && can('items:edit:folders') && <Action label="Folder" icon={<Folder {...ICON} />} onClick={(e) => actions.addToFolder(ids, above(e))} />}
       {!trash && can('items:edit:tags') && <Action label="Tags" icon={<Tag {...ICON} />} onClick={onTags} />}
+      {!trash && canShareFiles() && <Action label="Share" icon={<Share2 {...ICON} />} onClick={() => shareItems(items)} />}
       {can('items:delete') &&
         (trash ? (
           <>

@@ -10,6 +10,7 @@ import s from './AppShell.module.css';
 import { Toaster } from '@/components/ui/Toast';
 import { AutoTagsDialog } from '@/features/folders/AutoTagsDialog';
 import { GoToDialog } from '@/features/goto/GoToDialog';
+import { ShareOut } from '@/features/share/ShareOut';
 import { useLostUploads } from '@/features/upload/useLostUploads';
 import { KeyOf } from '@/components/ui/KeyOf';
 import { Cheatsheet } from './Cheatsheet';
@@ -63,6 +64,7 @@ export function AppShell() {
       <Cheatsheet />
       <GoToDialog />
       <AutoTagsDialog />
+      <ShareOut />
       <Toaster />
       {/* Back from an item returns to the same spot in the list. */}
       <ScrollRestoration getKey={(loc) => loc.key} />

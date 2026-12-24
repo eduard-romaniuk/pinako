@@ -16,6 +16,7 @@ import {
   Maximize2,
   RotateCcw,
   ScanSearch,
+  Share2,
   Sparkles,
   Tag,
   Timer,
@@ -42,13 +43,15 @@ import { artFormat } from '@/lib/artFiles';
 import { plural } from '@/lib/format';
 import { usePrefTransparentBg } from '@/lib/prefs';
 import { TRANSPARENT_BG_OPTIONS } from '@/lib/transparentBg';
-import { mediaUrl, thumbSrc } from '@/lib/media';
+import { useIsTouch } from '@/lib/device';
+import { mediaUrl } from '@/lib/media';
 import { currentShortcutContext, menuKey } from '@/lib/shortcuts';
 import { copyImageWithToast, copyLinkWithToast, downloadItem, searchByImage } from './actions';
-import { canCopy, copyImageLabel, copyImageUnavailable, danbooruHref, extOf, fileName, SEARCH_SITES, type ShareItem } from './share';
+import { canCopy, copyImageLabel, copyImageUnavailable, danbooruHref, fileName, SEARCH_SITES } from './share';
+import { canShareFiles, itemHeader, shareItems, type ShareOutItem } from './shareOut';
 
 export interface ItemMenuTarget {
-  item: ShareItem & { inbox?: boolean; trashedTime?: string | null; thumbnailUrl?: string | null; canvasWidth?: number; canvasHeight?: number };
+  item: ShareOutItem & { inbox?: boolean; trashedTime?: string | null };
   at: { x: number; y: number };
   /** Open the item in this tab; leave out where the item is already open. */
   open?: () => void;
@@ -81,8 +84,7 @@ const ICON = { size: 15, 'aria-hidden': true } as const;
 /** The top of the menu where it is a sheet: the item, or how many are selected. */
 function menuHeader({ item, selection }: ItemMenuTarget) {
   if (selection && selection.length > 1) return { title: `${selection.length} items` };
-  const size = item.canvasWidth && item.canvasHeight ? ` · ${item.canvasWidth} × ${item.canvasHeight}` : '';
-  return { title: fileName(item).replace(/\.[^.]+$/, ''), detail: `${extOf(item.mimeType).toUpperCase()}${size}`, image: item.thumbnailUrl ? thumbSrc(item.thumbnailUrl) : undefined };
+  return itemHeader(item);
 }
 
 /** Thumbnail dialog for a list item: it needs the full item, so load it first. */
@@ -100,6 +102,7 @@ export function useItemMenu() {
   const [folderPick, setFolderPick] = useState<{ at: { x: number; y: number }; ids: number[] } | null>(null);
   const [thumbFor, setThumbFor] = useState<number | null>(null);
   const zip = useZipDownload();
+  const touch = useIsTouch();
   const [bg, setBg] = usePrefTransparentBg();
   const can = useCan();
   const qc = useQueryClient();
@@ -167,13 +170,15 @@ export function useItemMenu() {
           onSelect: () => copyImageWithToast(item),
         },
         { label: 'Copy link', icon: <Link2 {...ICON} />, onSelect: () => copyLinkWithToast(item.id) },
-        { label: 'Download', icon: <Download {...ICON} />, onSelect: () => downloadItem(item) },
+        { label: touch ? 'Save to device' : 'Download', icon: <Download {...ICON} />, onSelect: () => downloadItem(item) },
       );
+      // The selection bar has its own Share button.
+      if (touch && !t.rest && canShareFiles()) list.push({ label: 'Share…', icon: <Share2 {...ICON} />, onSelect: () => shareItems([item]) });
       const art = artFormat(item.mimeType);
       const preview = item.previewUrl;
       if (art && preview)
         list.push({
-          label: 'Download preview image',
+          label: touch ? 'Save preview image to device' : 'Download preview image',
           icon: <FileImage {...ICON} />,
           onSelect: () => {
             const a = document.createElement('a');
@@ -186,7 +191,7 @@ export function useItemMenu() {
         });
     } else {
       list.push({
-        label: `Download ${n} items (zip)`,
+        label: touch ? `Save ${n} items to device (zip)` : `Download ${n} items (zip)`,
         icon: <FileArchive {...ICON} />,
         separator: sep,
         disabled: zip.busy,

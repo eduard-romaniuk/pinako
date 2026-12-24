@@ -392,7 +392,7 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
                         downloadZip();
                       }}
                     >
-                      <Download size={16} aria-hidden /> {zip.busy ? 'Preparing zip…' : 'Download as zip'}
+                      <Download size={16} aria-hidden /> {zip.busy ? 'Preparing zip…' : touch ? 'Save to device (zip)' : 'Download as zip'}
                     </MenuItem>
                   )}
                 </>
@@ -511,7 +511,7 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
                 {!!total && (
                   <Tooltip label={zip.busy ? 'Preparing zip…' : `Download ${total === 1 ? 'this item' : `all ${total.toLocaleString('en-US')}`} as a zip`}>
                     <IconButton
-                      label="Download as zip"
+                      label={touch ? 'Save to device (zip)' : 'Download as zip'}
                       nativeTitle={false}
                       size="sm"
                       bare

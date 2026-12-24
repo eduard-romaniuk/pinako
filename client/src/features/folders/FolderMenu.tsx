@@ -366,7 +366,7 @@ export function FolderMenu({ folder, actions, close, onRename, hasChildren = fal
           actions.practice(folder);
         })}
       {actions.canDownload &&
-        item(<Download size={14} aria-hidden />, 'Download as zip', () => {
+        item(<Download size={14} aria-hidden />, touch ? 'Save to device (zip)' : 'Download as zip', () => {
           close();
           actions.download(folder);
         })}
