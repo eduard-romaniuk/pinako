@@ -181,7 +181,7 @@ export function ToolRail({ tools }: { tools: PracticeTools }): ReactNode {
         <button type="button" className={s.headButton} title={withKey('Turn all image tools off', 'practice.reset')} onClick={() => tools.click('reset')}>
           <RotateCcw size={12} aria-hidden />
           Reset
-          <kbd className={s.headKey}>0</kbd>
+          <kbd className={cx(s.headKey, 'key-hint')}>0</kbd>
         </button>
       }
     >
@@ -204,7 +204,7 @@ export function ToolRail({ tools }: { tools: PracticeTools }): ReactNode {
             >
               <Icon size={18} aria-hidden />
               <span>{label}</span>
-              {keyHint(`practice.${tool}`) && <kbd className={s.toolKey}>{keyHint(`practice.${tool}`)}</kbd>}
+              {keyHint(`practice.${tool}`) && <kbd className={cx(s.toolKey, 'key-hint')}>{keyHint(`practice.${tool}`)}</kbd>}
             </button>
           );
         })}

@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 import { Button, cx, IconButton, Kbd } from '@/components/ui';
 import { toast } from '@/components/ui/Toast';
 import { useAccountPref } from '@/lib/accountPrefs';
+import { useIsTouch } from '@/lib/device';
 import { mediaUrl } from '@/lib/media';
 import { AnnotateLayer } from './annotate/AnnotateLayer';
 import { AnnotateRail } from './annotate/AnnotateRail';
@@ -100,6 +101,7 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
   const [railHidden, setRailHidden] = useRailHidden();
   const [confirming, setConfirming] = useState<{ wasPaused: boolean; drawn: boolean } | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const touch = useIsTouch();
   const poses = useMemo(() => slots.filter((x) => x.kind === 'pose').length, [slots]);
   const slot = slots[state.index];
   const left = remaining(state, slots);
@@ -412,11 +414,11 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
           />
         ) : null}
         {state.paused && !confirming && phase !== 'compare' ? (
-          <div className={s.pausedPill}>Paused · Space to go on</div>
+          <div className={s.pausedPill}>{touch ? 'Paused' : 'Paused · Space to go on'}</div>
         ) : memory && phase === 'study' ? (
           <div className={s.pausedPill}>Study · it hides when the time is up</div>
         ) : showing ? (
-          <div className={s.pausedPill}>Peeking · let go of Q to hide</div>
+          <div className={s.pausedPill}>{touch ? 'Peeking · let go to hide' : 'Peeking · let go of Q to hide'}</div>
         ) : null}
         {memory && phase === 'compare' && (
           <div className={s.compareBar}>
@@ -426,7 +428,7 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
             </Button>
           </div>
         )}
-        <div className={cx(s.keys, !hintShown && s.keysFaded)} aria-hidden>
+        <div className={cx(s.keys, !hintShown && s.keysFaded, !annotate.open && 'key-hint')} aria-hidden>
           {annotate.open ? (
             <>
               {state.paused && phase !== 'compare' ? 'Timer paused while annotating' : ''}
@@ -482,7 +484,7 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
               <IconButton label={fullscreen ? 'Leave full screen (F)' : 'Full screen (F)'} size="sm" className={s.toggle} onClick={toggleFullscreen}>
                 {fullscreen ? <Minimize size={15} aria-hidden /> : <Maximize size={15} aria-hidden />}
               </IconButton>
-              <IconButton label="Hide tools (Tab)" size="sm" className={s.toggle} onClick={() => setRailHidden(true)}>
+              <IconButton label="Hide tools (Tab)" size="sm" className={cx(s.toggle, s.hide)} onClick={() => setRailHidden(true)}>
                 <PanelRightClose size={15} aria-hidden />
               </IconButton>
             </div>
@@ -552,11 +554,12 @@ function MemoryProgress({
 
 /** In the image's place while drawing from memory. */
 function DrawCard({ memory, draw, canPeek, peeks, onPeek }: { memory: MemoryInfo; draw: number | null; canPeek: boolean; peeks: number; onPeek: () => void }) {
+  const next = useIsTouch() ? 'Tap the next button' : 'Press →';
   const text =
     draw === null
       ? memory.compare
-        ? 'Press → when you’re done to see the image again.'
-        : 'Press → when you’re done.'
+        ? `${next} when you’re done to see the image again.`
+        : `${next} when you’re done.`
       : memory.compare
         ? 'The image comes back when the drawing time ends.'
         : 'The next pose starts when the drawing time ends.';
