@@ -16,6 +16,13 @@ describe('isUnfinished', () => {
   });
 });
 
+describe('a share from another app', () => {
+  it('is kept once it is saved', () => {
+    expect(isUnfinished(entry({ share: '1' }))).toBe(false);
+    expect(isUnfinished(entry({ share: '1', into: { folderId: null, commonTags: [] } }))).toBe(true);
+  });
+});
+
 describe('restoredEntry', () => {
   const back = (it: QueuedFile, f?: File) => restoredEntry({ id: it.id, entry: keptEntry(it) }, f);
 

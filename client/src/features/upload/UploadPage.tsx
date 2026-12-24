@@ -74,7 +74,6 @@ export function UploadPage() {
   if (me.isPending) return <Spinner />;
   if (!can('items:create')) return <Navigate to="/" replace />;
 
-  const regular = visibleNodes(buildTree(folders.filter((f) => f.kind === 'folder')), new Set());
   const keepTree = can('folders:create');
   const groupOf = (it: QueuedFile) => (it.groupId ? groups.find((g) => g.id === it.groupId) : undefined);
   // Exact duplicates from a dropped folder are filed into their new folder.
@@ -197,18 +196,7 @@ export function UploadPage() {
     <div className={s.options}>
       <label className={s.option}>
         <span className="section-label">Put into</span>
-        <Select
-          value={options.folderId ?? ''}
-          onChange={(e) => uploads.setOptions({ folderId: e.target.value ? Number(e.target.value) : null })}
-        >
-          <option value="">Inbox (sort later)</option>
-          {regular.map(({ folder, depth }) => (
-            <option key={folder.id} value={folder.id}>
-              {'  '.repeat(depth)}
-              {folder.name}
-            </option>
-          ))}
-        </Select>
+        <FolderSelect value={options.folderId} onChange={(folderId) => uploads.setOptions({ folderId })} />
       </label>
       <div className={cx(s.option, s.common)}>
         <span className="section-label">Tags for every file</span>
@@ -332,6 +320,23 @@ export function UploadPage() {
   );
 }
 
+/** Where new items go: the Inbox or one of the folders. */
+export function FolderSelect({ value, onChange }: { value: number | null; onChange: (folderId: number | null) => void }) {
+  const folders = useFolders().data ?? [];
+  const regular = visibleNodes(buildTree(folders.filter((f) => f.kind === 'folder')), new Set());
+  return (
+    <Select value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+      <option value="">Inbox (sort later)</option>
+      {regular.map(({ folder, depth }) => (
+        <option key={folder.id} value={folder.id}>
+          {'  '.repeat(depth)}
+          {folder.name}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
 /** Above the keyboard at least this much (px) of the window is hidden; less is the address bar moving. */
 const KEYBOARD = 100;
 /** With less room (px) than this above the keyboard, as on a phone held sideways, the Upload button waits until it closes. */
@@ -342,7 +347,7 @@ const CRAMPED = 260;
  * Upload button stands on the keyboard: a field being typed in moves up under
  * the top bar, so that it and its suggestions show between the two.
  */
-function PhoneFrame({ children }: { children: ReactNode }) {
+export function PhoneFrame({ children }: { children: ReactNode }) {
   const area = useVisibleArea();
   const covered = area?.bottom ?? 0;
   const typing = covered > KEYBOARD;
@@ -367,7 +372,7 @@ function PhoneFrame({ children }: { children: ReactNode }) {
 }
 
 /** The Upload button, always in reach at the bottom of the phone layout. */
-function UploadBar({ children }: { children: ReactNode }) {
+export function UploadBar({ children }: { children: ReactNode }) {
   return (
     <div className={s.uploadBar} data-upload-bar>
       {children}
@@ -426,7 +431,7 @@ const SITE_LABEL: Record<string, string> = {
 const siteLabel = (site: string) => SITE_LABEL[site] ?? site.charAt(0).toUpperCase() + site.slice(1);
 
 /** Colour prefixed tags (`artist:name`) by their type. */
-function prefixTypes(tags: string[]): Map<string, TagType> {
+export function prefixTypes(tags: string[]): Map<string, TagType> {
   const map = new Map<string, TagType>();
   for (const t of tags) {
     const colon = t.indexOf(':');
@@ -590,7 +595,7 @@ function RowDetails({ entry: it }: { entry: QueuedFile }) {
 }
 
 /** A file on the phone layout: its name and state; a tap opens its tags and description. */
-function PhoneRow({ entry: it }: { entry: QueuedFile }) {
+export function PhoneRow({ entry: it }: { entry: QueuedFile }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const opens = isEditable(it);
@@ -661,7 +666,7 @@ function QueueRow({ entry: it, path }: { entry: QueuedFile; path?: string }) {
   );
 }
 
-function Status({ entry: it, inTree }: { entry: QueuedFile; inTree: boolean }) {
+export function Status({ entry: it, inTree }: { entry: QueuedFile; inTree: boolean }) {
   switch (it.status) {
     case 'fetching':
       return (

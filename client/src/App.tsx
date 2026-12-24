@@ -15,6 +15,7 @@ import { TagsPage } from './features/tags/TagsPage';
 import { ItemPage } from './features/item/ItemPage';
 import { HistoryPage } from './features/practice/HistoryPage';
 import { PracticePage } from './features/practice/PracticePage';
+import { SharePage } from './features/share-in/SharePage';
 import { UploadPage } from './features/upload/UploadPage';
 import { SignInPage } from './pages/SignIn';
 import { ForgotPasswordPage } from './pages/ForgotPassword';
@@ -60,6 +61,7 @@ const router = createBrowserRouter([
       { path: 'board/:id', lazy: async () => ({ Component: (await import('./features/boards/BoardEditor')).BoardPage }) },
       { path: 'item/:id', element: <ItemPage /> },
       { path: 'upload', element: <UploadPage /> },
+      { path: 'share', element: <SharePage /> },
       { path: 'tags', element: <TagsPage /> },
       { path: 'artists', element: <ArtistsPage /> },
       { path: 'artist/:name', element: <ArtistPage /> },

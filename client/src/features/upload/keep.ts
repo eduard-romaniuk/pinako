@@ -1,4 +1,4 @@
-import type { QueuedFile } from './store';
+import type { Destination, QueuedFile } from './store';
 
 /*
  * On touch devices the queue is also kept in the browser's storage. Android
@@ -27,8 +27,9 @@ const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 export const CLOSED = 'Not uploaded: Pinako was closed.';
 
-/** Whether there is still something to do for an entry, and a way to do it. */
+/** Whether there is still something to do for an entry, and a way to do it. A share waits in its own place until it is saved. */
 export const isUnfinished = (it: QueuedFile) =>
+  !isHeld(it) &&
   it.status !== 'done' && it.status !== 'duplicate' && !it.groupId && !(it.status === 'failed' && it.error?.startsWith('Not an image'));
 
 export function keptEntry(it: QueuedFile): KeptRow['entry'] {
@@ -55,6 +56,9 @@ export function restoredEntry(row: Pick<KeptRow, 'id' | 'entry'>, file?: File): 
   const gone = !file && !row.entry.url;
   return { ...row.entry, id: row.id, file, status: 'failed', error: gone ? `${CLOSED} Choose the file again.` : (row.entry.error ?? CLOSED), progress: 0, similar: [] };
 }
+
+/** Whether an entry only shows on the share screen so far: nobody has pressed Save. */
+export const isHeld = (it: QueuedFile) => it.share !== undefined && !it.into;
 
 const DB = 'pinako.uploads';
 const ROWS = 'rows';
@@ -111,14 +115,14 @@ function own(): Promise<void> {
 const written = new Map<string, { it: QueuedFile; folderId: number | null; commonTags: string[]; user: string; addedAt: number }>();
 
 /** Brings what is kept in line with the queue. Storage that is full or off only means that nothing is kept. */
-export function keep(queue: QueuedFile[], options: { folderId: number | null; commonTags: string[] }, user: string | undefined) {
+export function keep(queue: QueuedFile[], options: Destination, user: string | undefined) {
   const left = new Set(written.keys());
   const rows: KeptRow[] = [];
   const files = new Map<string, File>();
-  const { folderId, commonTags } = options;
   for (const it of queue) {
     if (!isUnfinished(it)) continue;
     left.delete(it.id);
+    const { folderId, commonTags } = it.into ?? options;
     const before = written.get(it.id);
     if (before && before.it === it && before.folderId === folderId && before.commonTags === commonTags) continue;
     // Someone else may have signed in since: a file stays with who added it.

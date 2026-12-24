@@ -32,11 +32,11 @@ export function MenuButton() {
  * page with a header of its own puts this on top. Nothing outside the phone
  * layout.
  */
-export function PhoneBar({ title, titleStyle, meta, className, children }: { title: ReactNode; titleStyle?: CSSProperties; meta?: ReactNode; className?: string; children?: ReactNode }) {
+export function PhoneBar({ title, titleStyle, meta, start, className, children }: { title: ReactNode; titleStyle?: CSSProperties; meta?: ReactNode; /** In place of the menu button, e.g. Cancel. */ start?: ReactNode; className?: string; children?: ReactNode }) {
   if (!useIsPhone()) return null;
   return (
     <header className={cx(s.bar, className)}>
-      <MenuButton />
+      {start ?? <MenuButton />}
       <div className={s.heading}>
         <h1 className={s.title} style={titleStyle}>
           {title}
