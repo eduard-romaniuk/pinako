@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ZoomIn } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ZoomIn } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cx, Spinner } from '@/components/ui';
@@ -6,6 +6,8 @@ import { FadeImg } from '@/components/ui/FadeImg';
 import { useItemMenu, type ItemMenuTarget } from '@/features/share/ItemMenu';
 import { setDragOut } from '@/features/share/share';
 import { artFormat } from '@/lib/artFiles';
+import { useIsTouch } from '@/lib/device';
+import { byFinger } from '@/lib/longPress';
 import { mediaUrl } from '@/lib/media';
 import { useInfo } from '@/api/queries';
 import { usePrefHoverZoom, usePrefThumbnails } from '@/lib/prefs';
@@ -43,12 +45,19 @@ export interface ItemGridProps {
   selected?: ReadonlySet<number>;
   /** The selected item that Enter opens and arrow keys move from. */
   anchor?: number | null;
-  /** A click on a tile selects (plain, Ctrl/Cmd, Shift as in the file manager). */
+  /**
+   * A click on a tile selects (plain, Ctrl/Cmd, Shift as in the file manager).
+   * With a finger a tap opens the item instead, and a long press starts
+   * selecting: from then on taps add and remove tiles.
+   */
   onSelectClick?: (item: ListItem, mods: Mods) => void;
   /** Arrow keys: select this item instead (`extend` with Shift). */
   onMove?: (id: number, extend: boolean) => void;
   /** A click on empty space between tiles. */
   onClearClick?: () => void;
+  /** The item shown large over the list, if any. */
+  lightbox: number | null;
+  onLightbox: (id: number | null) => void;
   /** Scrolled into view once it is loaded (the item you came back from). */
   scrollTo?: number | null;
   /** Drag a box over empty space to select the items it touches. */
@@ -69,6 +78,9 @@ export interface ListOptions {
   sort: string;
   onSortChange: (token: string) => void;
 }
+
+/** What a finger's tap does to a selection: adds the tile or takes it out. */
+const TOGGLE: Mods = { shiftKey: false, ctrlKey: true, metaKey: false };
 
 /** Wheel distance (px) per size step; touchpad pinches send many small deltas. */
 const WHEEL_STEP = 50;
@@ -145,9 +157,10 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingMore, onLoadMore, href, selected, anchor, onSelectClick, onMove, onClearClick, scrollTo, onBoxSelect, linkState, onSizeChange, total, list, menu }: ItemGridProps) {
+export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingMore, onLoadMore, href, selected, anchor, onSelectClick, onMove, lightbox, onLightbox: setLightbox, onClearClick, scrollTo, onBoxSelect, linkState, onSizeChange, total, list, menu }: ItemGridProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const navigate = useNavigate();
+  const touch = useIsTouch();
   const itemMenu = useItemMenu();
   const area = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -211,8 +224,6 @@ export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingM
     };
   }, [enabled]);
 
-  // Space (or the user's key) shows the selected item in the lightbox.
-  const [lightbox, setLightbox] = useState<number | null>(null);
   const open = useCallback((p: ListItem) => navigate(href(p), { state: linkState }), [navigate, href, linkState]);
 
   // Arrow keys move the selection, Enter opens the selected item.
@@ -287,7 +298,7 @@ export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingM
   const startBand = (e: React.MouseEvent<HTMLDivElement>) => {
     // Menus and pickers drawn in portals pass their clicks up through React, not the page.
     if (!e.currentTarget.contains(e.target as Node)) return;
-    if (!onBoxSelect || e.button !== 0 || (e.target as HTMLElement).closest('[data-tile]')) return;
+    if (byFinger() || !onBoxSelect || e.button !== 0 || (e.target as HTMLElement).closest('[data-tile]')) return;
     const el = ref.current;
     if (!el) return;
     e.preventDefault();
@@ -334,14 +345,19 @@ export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingM
           return (
             <div key={p.id} data-tile data-item={p.id} className={cx(isList ? s.row : cx(s.tile, 'tile-edge'), isSel && s.selected)} style={{ left: b.x, top: b.y, width: b.w, height: b.h, ...placeholder(p) }}>
               {!isList && <TileImage item={p} crop={crop} large={thumbnails === 'quality' && needsLarge(zoomedBox(b, crop), { width: p.canvasWidth, height: p.canvasHeight }, dpr, smallSize)} />}
+              {touch && isSel && (
+                <span className={s.check} aria-hidden>
+                  <Check size={16} strokeWidth={2.6} />
+                </span>
+              )}
               {!isList && artFormat(p.mimeType) && <span className={s.badge}>{artFormat(p.mimeType)!.badge}</span>}
               <Link
                 to={href(p)}
                 state={linkState}
                 className={isList ? s.rowLink : s.link}
                 style={isList ? { gridTemplateColumns: tracks } : undefined}
-                aria-label={`Item ${p.id}`}
-                draggable
+                aria-label={touch && isSel ? `Item ${p.id}, selected` : `Item ${p.id}`}
+                draggable={!touch}
                 onDragStart={(e) => {
                   closeZoom();
                   const ids = isSel && selected ? [...selected] : [p.id];
@@ -352,6 +368,11 @@ export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingM
                 }}
                 onContextMenu={(e) => {
                   closeZoom();
+                  if (byFinger() && onSelectClick) {
+                    e.preventDefault();
+                    if (!isSel) onSelectClick(p, TOGGLE);
+                    return;
+                  }
                   // The menu acts on what is selected: a tile outside the selection becomes it.
                   if (!isSel) onSelectClick?.(p, { shiftKey: false, ctrlKey: false, metaKey: false });
                   const selection = isSel && selected ? [...selected] : undefined;
@@ -371,17 +392,23 @@ export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingM
                 onClick={(e) => {
                   // A click selects; opening is a double-click or Enter.
                   if (!onSelectClick) return;
+                  if (byFinger()) {
+                    // Without a selection the link just opens.
+                    if (!selected?.size) return;
+                    e.preventDefault();
+                    return onSelectClick(p, TOGGLE);
+                  }
                   e.preventDefault();
                   onSelectClick(p, e);
                 }}
                 onDoubleClick={(e) => {
-                  if (!onSelectClick || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                  if (byFinger() || !onSelectClick || e.ctrlKey || e.metaKey || e.shiftKey) return;
                   e.preventDefault();
                   open(p);
                 }}
               >
                 {isList && columns.map((c) => <ListCell key={c.id} column={c} item={p} />)}
-                {!isList && hoverZoom && p.previewUrl && (
+                {!isList && !touch && hoverZoom && p.previewUrl && (
                   <span className={s.zoom} aria-hidden onMouseEnter={(e) => startZoom(p, e)} onMouseLeave={closeZoom} onMouseDown={closeZoom}>
                     <ZoomIn size={14} strokeWidth={2.5} />
                   </span>
@@ -402,7 +429,8 @@ export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingM
           onLoadMore={onLoadMore}
           onClose={(id) => {
             setLightbox(null);
-            onMove?.(id, false);
+            // On touch a selected item means selection mode.
+            if (!touch) onMove?.(id, false);
             requestAnimationFrame(() => document.querySelector(`[data-item="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
           }}
           onOpen={(p) => {

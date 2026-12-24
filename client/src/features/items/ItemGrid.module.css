@@ -230,3 +230,29 @@
 .dim {
   color: var(--subtle);
 }
+
+/* Touch: the mark on selected tiles, as there is no pointer to show what is under it. */
+.check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  pointer-events: none;
+}
+.row .check {
+  top: calc(50% - 12px);
+}
+:global([data-touch]) .selected {
+  outline-width: 3px;
+  outline-offset: -3px;
+}
+:global([data-touch]) .headCell {
+  min-height: 44px;
+}

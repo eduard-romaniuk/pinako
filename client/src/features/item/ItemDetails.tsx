@@ -18,6 +18,7 @@ import { useTagCategories } from '@/features/search/FiltersPanel';
 import { extOf } from '@/features/share/share';
 import { TagInput } from '@/features/tags/TagInput';
 import { artFormat } from '@/lib/artFiles';
+import { isTouch } from '@/lib/device';
 import { formatBytes, formatDate } from '@/lib/format';
 import { usePrefGroupGeneral } from '@/lib/prefs';
 import { useAccountPref } from '@/lib/accountPrefs';
@@ -43,7 +44,8 @@ export function focusTagInput(tries = 30) {
       if (tries > 0) focusTagInput(tries - 1);
       return;
     }
-    field.scrollIntoView({ block: 'nearest' });
+    // On touch the keyboard takes the lower half, so the field goes to the top.
+    field.scrollIntoView({ block: isTouch() ? 'start' : 'nearest' });
     field.focus();
   });
 }

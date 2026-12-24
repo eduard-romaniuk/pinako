@@ -166,3 +166,8 @@
 :global([data-phone]) .description {
   padding-inline: var(--phone-pad);
 }
+/* Selection mode on a tablet: its bar takes the toolbar's place and height. */
+.toolbarSelecting {
+  gap: 0;
+  padding-left: var(--space-3);
+}
