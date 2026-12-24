@@ -104,6 +104,7 @@ export function LayersPanel({ doc, items, selected, editable, onSelect, onRename
               aria-expanded={row.expandable ? row.open : undefined}
               className={cx(s.row, sel && s.selected, hidden && s.dim, drop?.id === el.id && s[`drop_${drop.how}`])}
               style={{ paddingLeft: 6 + row.depth * 16 }}
+              data-touch-drag
               draggable={editable && renaming !== el.id}
               onDragStart={(e) => {
                 const ids = sel ? [...selected] : idsOf(el);

@@ -161,6 +161,7 @@ export function AddItemsPanel({ docked, width, onWidth, onBoard, onAdd, onClose 
               className={cx(s.tile, 'tile-edge', picked.has(item.id) && s.picked)}
               title={item.name ?? `Item #${item.id}`}
               aria-pressed={picked.has(item.id)}
+              data-touch-drag
               draggable
               onClick={(e) => toggle(item, e.ctrlKey || e.metaKey || e.shiftKey)}
               onDoubleClick={() => onAdd([item])}

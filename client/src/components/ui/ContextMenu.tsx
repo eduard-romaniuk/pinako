@@ -1,6 +1,10 @@
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackCloses } from '@/lib/backCloses';
+import { useIsTouch } from '@/lib/device';
+import { Backdrop, onBackdrop } from './Backdrop';
+import { Sheet, useSheets, type SheetHeader } from './Sheet';
 import { cx, Menu, MenuItem as MenuButton } from './index';
 import s from './ui.module.css';
 
@@ -19,6 +23,8 @@ export interface MenuItem {
   /** A line above this item. */
   separator?: boolean;
   onSelect?: () => void;
+  /** Drawn in red on touch, where a slip of the finger is easier. */
+  danger?: boolean;
   /** One choice of several: true shows a tick, false leaves room for one. */
   checked?: boolean;
   /** An on/off item: a tick at the right edge while on, nothing while off. */
@@ -34,7 +40,7 @@ export interface MenuItem {
    * a default (`mark` shows it as automatic or as none).
    */
   swatches?: { options: { value: string | null; title: string; mark?: 'auto' | 'none' }[]; value: string | null; onPick: (value: string | null) => void; onCustom?: () => void };
-  /** A submenu that opens to the side on hover, click or →. */
+  /** A submenu: opens to the side on hover, click or →; on touch it takes the menu's place. */
   items?: MenuItem[];
 }
 
@@ -51,23 +57,42 @@ export function placeMenu(x: number, y: number, w: number, h: number, vw: number
   return { left, top };
 }
 
-/** Where a panel opened at the cursor goes, once it is measured: `pos` is null until then. */
-export function useMenuPlacement(at: { x: number; y: number }) {
+/** Where a panel opened at the cursor goes, once it is measured: `pos` is null until then. `content` changes with what the panel shows, to place it again. */
+export function useMenuPlacement(at: { x: number; y: number }, content?: string) {
   const panel = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     const p = panel.current;
     if (p) setPos(placeMenu(at.x, at.y, p.offsetWidth, p.offsetHeight, window.innerWidth, window.innerHeight));
-  }, [at.x, at.y]);
+  }, [at.x, at.y, content]);
   return { panel, pos };
 }
 
-/**
- * A right-click menu at the cursor. Closes on Escape, a click outside,
- * scrolling, resizing or leaving the window.
- */
-export function ContextMenu({ at, items, onClose, label }: { at: { x: number; y: number }; items: MenuItem[]; onClose: () => void; label: string }) {
-  const { panel, pos } = useMenuPlacement(at);
+export interface ContextMenuProps {
+  at: { x: number; y: number };
+  items: MenuItem[];
+  onClose: () => void;
+  label: string;
+  /** What the menu acts on, at the top of the phone layout's sheet; `label` if left out. */
+  header?: SheetHeader;
+}
+
+/** A right-click or long press menu: at the cursor or finger, or a sheet from the bottom on the phone layout. */
+export function ContextMenu(props: ContextMenuProps) {
+  if (useSheets())
+    return (
+      <Sheet header={props.header ?? { title: props.label }} onClose={props.onClose}>
+        <SteppedItems label={props.label} items={props.items} onClose={props.onClose} />
+      </Sheet>
+    );
+  return <CursorMenu {...props} />;
+}
+
+/** The menu at the cursor. Closes on Escape, a click outside, scrolling, resizing or leaving the window. */
+function CursorMenu({ at, items, onClose, label }: ContextMenuProps) {
+  const touch = useIsTouch();
+  const [step, setStep] = useState('');
+  const { panel, pos } = useMenuPlacement(at, step);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -78,6 +103,9 @@ export function ContextMenu({ at, items, onClose, label }: { at: { x: number; y:
   useEffect(() => {
     const done = () => close.current();
     const onDown = (e: MouseEvent) => {
+      if (!panel.current?.contains(e.target as Node) && !onBackdrop(e)) done();
+    };
+    const onScroll = (e: Event) => {
       if (!panel.current?.contains(e.target as Node)) done();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -98,28 +126,103 @@ export function ContextMenu({ at, items, onClose, label }: { at: { x: number; y:
     // Capture, so it closes before another right-click opens a new menu.
     document.addEventListener('mousedown', onDown, true);
     document.addEventListener('keydown', onKey, true);
-    window.addEventListener('scroll', done, true);
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', done);
     window.addEventListener('blur', done);
     return () => {
       document.removeEventListener('mousedown', onDown, true);
       document.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('scroll', done, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', done);
       window.removeEventListener('blur', done);
     };
   }, []);
 
-  return createPortal(
-    <div
-      ref={panel}
-      className={s.contextMenu}
-      style={pos ?? { left: at.x, top: at.y, visibility: 'hidden' }}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <Items label={label} items={items} onClose={onClose} />
-    </div>,
-    document.body,
+  return (
+    <>
+      <Backdrop level={90} onClose={onClose} />
+      {createPortal(
+        <div
+          ref={panel}
+          className={s.contextMenu}
+          style={pos ?? { left: at.x, top: at.y, visibility: 'hidden' }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {touch ? <SteppedItems label={label} items={items} onClose={onClose} onStep={setStep} /> : <Items label={label} items={items} onClose={onClose} />}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+/** What a menu item shows inside its button. */
+function ItemContent({ item }: { item: MenuItem }) {
+  return (
+    <>
+      {item.checked === undefined ? item.icon : <Check size={15} aria-hidden style={{ visibility: item.checked ? undefined : 'hidden' }} />}
+      <span className={s.menuLabel}>{item.label}</span>
+      {item.aside && <span className={s.menuShortcut}>{item.aside}</span>}
+      {item.shortcut && <span className={cx(s.menuShortcut, 'key-hint')}>{item.shortcut}</span>}
+      {item.toggled && <Check size={15} aria-hidden />}
+      {item.items && <ChevronRight size={14} aria-hidden className={s.menuShortcut} />}
+    </>
+  );
+}
+
+const itemRole = (item: MenuItem) => (item.toggled !== undefined ? 'menuitemcheckbox' : item.checked === undefined ? 'menuitem' : 'menuitemradio');
+
+/**
+ * A menu's items for touch, where nothing hovers: a submenu takes the menu's
+ * place, with a row (and Back) that returns, and a greyed out item says why
+ * under its name. `onStep` hears which submenu shows.
+ */
+function SteppedItems({ label, items, onClose, onStep }: { label: string; items: MenuItem[]; onClose: () => void; onStep?: (label: string) => void }) {
+  const [path, setPath] = useState<string[]>([]);
+  let shown = items;
+  for (const step of path) shown = shown.find((i) => i.items && i.label === step)?.items ?? [];
+  const here = path.at(-1);
+  const go = (next: string[]) => {
+    setPath(next);
+    onStep?.(next.join('/'));
+  };
+  const back = () => go(path.slice(0, -1));
+  useBackCloses(path.length > 0, back);
+  return (
+    <Menu label={here ?? label}>
+      {here !== undefined && (
+        <MenuButton className={s.menuBack} aria-label={`Back from ${here}`} onClick={back}>
+          <ChevronLeft size={18} aria-hidden />
+          <span className={s.menuLabel}>{here}</span>
+        </MenuButton>
+      )}
+      {shown.map((item, index) => (
+        <div key={`${path.length}:${index}:${item.label}`} className={s.menuRow}>
+          {item.separator && <div role="separator" className={s.menuSeparator} />}
+          {item.slider ? (
+            <SliderRow item={item} slider={item.slider} />
+          ) : item.swatches ? (
+            <SwatchRow item={item} swatches={item.swatches} onClose={onClose} />
+          ) : (
+            <MenuButton
+              disabled={item.disabled}
+              className={cx(item.danger && s.menuDanger)}
+              role={itemRole(item)}
+              aria-checked={item.toggled ?? item.checked}
+              aria-haspopup={item.items ? 'menu' : undefined}
+              onClick={() => {
+                if (item.items) return go([...path, item.label]);
+                onClose();
+                item.onSelect?.();
+              }}
+            >
+              <ItemContent item={item} />
+            </MenuButton>
+          )}
+          {item.disabled && item.hint && <div className={s.menuHint}>{item.hint}</div>}
+        </div>
+      ))}
+    </Menu>
   );
 }
 
@@ -156,7 +259,7 @@ function Items({ label, items, onClose, sub }: { label: string; items: MenuItem[
         const button = (
           <MenuButton
             disabled={item.disabled}
-            role={item.toggled !== undefined ? 'menuitemcheckbox' : item.checked === undefined ? undefined : 'menuitemradio'}
+            role={itemRole(item)}
             aria-checked={item.toggled ?? item.checked}
             title={item.disabled ? item.hint : undefined}
             aria-haspopup={item.items ? 'menu' : undefined}
@@ -191,12 +294,7 @@ function Items({ label, items, onClose, sub }: { label: string; items: MenuItem[
               item.onSelect?.();
             }}
           >
-            {item.checked === undefined ? item.icon : <Check size={15} aria-hidden style={{ visibility: item.checked ? undefined : 'hidden' }} />}
-            <span className={s.menuLabel}>{item.label}</span>
-            {item.aside && <span className={s.menuShortcut}>{item.aside}</span>}
-            {item.shortcut && <span className={cx(s.menuShortcut, 'key-hint')}>{item.shortcut}</span>}
-            {item.toggled && <Check size={15} aria-hidden />}
-            {item.items && <ChevronRight size={14} aria-hidden className={s.menuShortcut} />}
+            <ItemContent item={item} />
           </MenuButton>
         );
         return (
@@ -215,7 +313,7 @@ function Items({ label, items, onClose, sub }: { label: string; items: MenuItem[
   );
 }
 
-function SliderRow({ item, slider, onHover }: { item: MenuItem; slider: NonNullable<MenuItem['slider']>; onHover: () => void }) {
+function SliderRow({ item, slider, onHover }: { item: MenuItem; slider: NonNullable<MenuItem['slider']>; onHover?: () => void }) {
   const [value, setValue] = useState(slider.value);
   const commit = () => slider.onCommit(value);
   return (
@@ -243,7 +341,7 @@ function SliderRow({ item, slider, onHover }: { item: MenuItem; slider: NonNulla
   );
 }
 
-function SwatchRow({ item, swatches, onClose, onHover }: { item: MenuItem; swatches: NonNullable<MenuItem['swatches']>; onClose: () => void; onHover: () => void }) {
+function SwatchRow({ item, swatches, onClose, onHover }: { item: MenuItem; swatches: NonNullable<MenuItem['swatches']>; onClose: () => void; onHover?: () => void }) {
   const same = (a: string | null, b: string | null) => (a === null || b === null ? a === b : a.toLowerCase() === b.toLowerCase());
   return (
     <div className={s.menuSwatches} onMouseEnter={onHover}>

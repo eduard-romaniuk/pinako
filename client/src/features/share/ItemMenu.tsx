@@ -42,13 +42,13 @@ import { artFormat } from '@/lib/artFiles';
 import { plural } from '@/lib/format';
 import { usePrefTransparentBg } from '@/lib/prefs';
 import { TRANSPARENT_BG_OPTIONS } from '@/lib/transparentBg';
-import { mediaUrl } from '@/lib/media';
+import { mediaUrl, thumbSrc } from '@/lib/media';
 import { currentShortcutContext, menuKey } from '@/lib/shortcuts';
 import { copyImageWithToast, copyLinkWithToast, downloadItem, searchByImage } from './actions';
-import { canCopy, copyImageLabel, copyImageUnavailable, danbooruHref, fileName, SEARCH_SITES, type ShareItem } from './share';
+import { canCopy, copyImageLabel, copyImageUnavailable, danbooruHref, extOf, fileName, SEARCH_SITES, type ShareItem } from './share';
 
 export interface ItemMenuTarget {
-  item: ShareItem & { inbox?: boolean; trashedTime?: string | null };
+  item: ShareItem & { inbox?: boolean; trashedTime?: string | null; thumbnailUrl?: string | null; canvasWidth?: number; canvasHeight?: number };
   at: { x: number; y: number };
   /** Open the item in this tab; leave out where the item is already open. */
   open?: () => void;
@@ -70,11 +70,20 @@ export interface ItemMenuTarget {
   onDeleted?: () => void;
   /** The item page: it has no Delete key, so Trash shows no hint there. */
   page?: boolean;
+  /** The selection bar's More: leaves out what the bar has buttons for. */
+  rest?: boolean;
   /** Items for where the menu was opened (e.g. Add note on the item page), shown first. */
   extra?: MenuItem[];
 }
 
 const ICON = { size: 15, 'aria-hidden': true } as const;
+
+/** The top of the menu where it is a sheet: the item, or how many are selected. */
+function menuHeader({ item, selection }: ItemMenuTarget) {
+  if (selection && selection.length > 1) return { title: `${selection.length} items` };
+  const size = item.canvasWidth && item.canvasHeight ? ` · ${item.canvasWidth} × ${item.canvasHeight}` : '';
+  return { title: fileName(item).replace(/\.[^.]+$/, ''), detail: `${extOf(item.mimeType).toUpperCase()}${size}`, image: item.thumbnailUrl ? thumbSrc(item.thumbnailUrl) : undefined };
+}
 
 /** Thumbnail dialog for a list item: it needs the full item, so load it first. */
 function ThumbnailFor({ id, onClose }: { id: number; onClose: () => void }) {
@@ -111,6 +120,17 @@ export function useItemMenu() {
     } finally {
       invalidateLibrary(qc);
     }
+  };
+
+  const actions = {
+    /** Opens the folder picker at `at` for these items. */
+    addToFolder: (ids: number[], at: { x: number; y: number }) => setFolderPick({ at, ids }),
+    trash: (ids: number[], after?: () => void) => void run(() => moveToTrash(qc, ids), '{n} could not be moved to Trash.', after),
+    restore: (ids: number[], after?: () => void) => void run(() => bulk.restore(ids), '{n} could not be restored.', after),
+    /** Asks first. */
+    deleteForever: (ids: number[], after?: () => void) => {
+      if (confirmDeleteForever(ids.length)) void run(() => deleteForever(qc, ids), '{n} could not be deleted.', after);
+    },
   };
 
   const menuItems = (t: ItemMenuTarget): MenuItem[] => {
@@ -176,12 +196,12 @@ export function useItemMenu() {
 
     // Organise: the inspector's actions
     const organise: MenuItem[] = [];
-    if (!trash && t.addTags && can('items:edit:tags')) organise.push({ label: 'Add tags', icon: <Tag {...ICON} />, shortcut: menuKey(currentShortcutContext() === 'item' ? 'item.tags' : 'itemList.tags'), onSelect: t.addTags });
-    if (!trash && can('items:edit:folders'))
+    if (!trash && !t.rest && t.addTags && can('items:edit:tags')) organise.push({ label: 'Add tags', icon: <Tag {...ICON} />, shortcut: menuKey(currentShortcutContext() === 'item' ? 'item.tags' : 'itemList.tags'), onSelect: t.addTags });
+    if (!trash && !t.rest && can('items:edit:folders'))
       organise.push({
         label: 'Add to folder…',
         icon: <FolderPlus {...ICON} />,
-        onSelect: () => setFolderPick({ at: t.at, ids }),
+        onSelect: () => actions.addToFolder(ids, t.at),
       });
     if (!trash && canBoards)
       organise.push({
@@ -255,15 +275,16 @@ export function useItemMenu() {
     });
 
     // Trash, last
-    if (can('items:delete')) {
+    if (!t.rest && can('items:delete')) {
       const del = t.page ? undefined : 'Del';
       if (!trash)
         list.push({
           label: 'Move to Trash',
           icon: <Trash2 {...ICON} />,
           shortcut: del,
+          danger: true,
           separator: true,
-          onSelect: () => void run(() => moveToTrash(qc, ids), '{n} could not be moved to Trash.', t.onGone),
+          onSelect: () => actions.trash(ids, t.onGone),
         });
       else
         list.push(
@@ -271,15 +292,14 @@ export function useItemMenu() {
             label: 'Restore from Trash',
             icon: <RotateCcw {...ICON} />,
             separator: true,
-            onSelect: () => void run(() => bulk.restore(ids), '{n} could not be restored.', t.onGone),
+            onSelect: () => actions.restore(ids, t.onGone),
           },
           {
             label: 'Delete forever',
             icon: <X {...ICON} />,
             shortcut: del,
-            onSelect: () => {
-              if (confirmDeleteForever(n)) void run(() => deleteForever(qc, ids), '{n} could not be deleted.', t.onDeleted ?? t.onGone);
-            },
+            danger: true,
+            onSelect: () => actions.deleteForever(ids, t.onDeleted ?? t.onGone),
           },
         );
     }
@@ -287,7 +307,7 @@ export function useItemMenu() {
   };
 
   /** Open the menu from a contextmenu event. */
-  const menu = (e: React.MouseEvent, t: Omit<ItemMenuTarget, 'at'>) => {
+  const menu = (e: Pick<React.MouseEvent, 'preventDefault' | 'clientX' | 'clientY'>, t: Omit<ItemMenuTarget, 'at'>) => {
     e.preventDefault();
     setTarget({ ...t, at: { x: e.clientX, y: e.clientY } });
   };
@@ -297,6 +317,7 @@ export function useItemMenu() {
       {target && (
         <ContextMenu
           label={target.selection && target.selection.length > 1 ? `${target.selection.length} items` : `Item ${target.item.id}`}
+          header={menuHeader(target)}
           at={target.at}
           items={menuItems(target)}
           onClose={() => setTarget(null)}
@@ -305,7 +326,7 @@ export function useItemMenu() {
       {folderPick && (
         // The folder picker opens where the menu was.
         <span style={{ position: 'fixed', left: folderPick.at.x, top: folderPick.at.y, width: 0, height: 0 }}>
-          <Popover open onOpenChange={(open) => !open && setFolderPick(null)} trigger={() => null}>
+          <Popover open sheet={{ title: 'Add to folder', detail: plural(folderPick.ids.length, 'item') }} onOpenChange={(open) => !open && setFolderPick(null)} trigger={() => null}>
             {(close) => (
               <FolderPicker
                 onPick={(f) => {
@@ -324,5 +345,5 @@ export function useItemMenu() {
       {thumbFor !== null && <ThumbnailFor id={thumbFor} onClose={() => setThumbFor(null)} />}
     </>
   );
-  return { menu, element };
+  return { menu, actions, element };
 }

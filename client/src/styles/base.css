@@ -127,6 +127,12 @@ html[data-scroll-locked] {
   overflow: hidden;
 }
 
+/* On touch a long press opens menus, so it must not select the words on what it presses. */
+[data-touch] :is(a, button, label, [role='menu']) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* Text that only names keys: no use without a keyboard. */
 [data-touch] .key-hint {
   display: none;

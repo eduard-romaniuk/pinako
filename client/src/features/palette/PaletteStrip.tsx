@@ -5,6 +5,7 @@ import type { Item } from '@/api/types';
 import { ContextMenu, type MenuItem } from '@/components/ui/ContextMenu';
 import { toast } from '@/components/ui/Toast';
 import { useSaveItem } from '@/features/item/useSaveItem';
+import { byFinger } from '@/lib/longPress';
 import { colorToken } from '@/features/search/query';
 import { copyText } from '@/features/share/share';
 import { COLOR_FORMATS, formatColor } from './colorFormats';
@@ -15,7 +16,7 @@ type ItemColor = NonNullable<Item['colors']>[number];
 /**
  * The item's colours as a strip of swatches. A click opens a menu to find
  * images with the colour, copy it in any format or mark it as primary; a
- * right click goes straight to the search.
+ * right click goes straight to the search (a long press opens the menu).
  */
 export function PaletteStrip({ item }: { item: Item }) {
   const can = useCan();
@@ -83,7 +84,8 @@ export function PaletteStrip({ item }: { item: Item }) {
               onClick={(e) => open(e, c)}
               onContextMenu={(e) => {
                 e.preventDefault();
-                navigate(search(c.color));
+                if (byFinger()) setMenu({ at: { x: e.clientX, y: e.clientY }, color: c });
+                else navigate(search(c.color));
               }}
             >
               {c.primary && <span className={s.primary} aria-hidden />}

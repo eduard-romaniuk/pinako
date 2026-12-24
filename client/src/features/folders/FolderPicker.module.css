@@ -56,3 +56,18 @@
   color: var(--subtle);
   font-size: var(--text-xs);
 }
+
+:global([data-touch]) .picker {
+  width: min(320px, 100vw - 40px);
+}
+:global([data-touch]) .option {
+  min-height: 44px;
+  font-size: 15px;
+}
+:global([data-touch]) .list {
+  max-height: 352px;
+}
+/* In a sheet: the width of the phone, and the sheet does the scrolling. */
+:global([data-phone][data-touch]) [role='dialog'] > * > .picker {
+  width: 100%;
+}

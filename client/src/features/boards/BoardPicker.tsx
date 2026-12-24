@@ -2,6 +2,7 @@ import { LayoutDashboard, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Popover } from '@/components/ui/Popover';
 import { Highlight, TextField } from '@/components/ui';
+import { isTouch } from '@/lib/device';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import { useAddToBoard, useAddToNewBoard, useBoards } from './api';
 import s from './BoardPicker.module.css';
@@ -15,7 +16,8 @@ export function BoardPicker({ onPick, onNew }: { onPick: (board: BoardSummary) =
   const rows = needle ? fuzzyFilter(boards, needle, (b) => b.name).map(({ item, match }) => ({ board: item, positions: match.positions })) : boards.map((board) => ({ board, positions: undefined }));
   return (
     <div className={s.picker}>
-      <TextField label="Find a board" icon={<Search size={14} aria-hidden />} placeholder="Find a board" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+      {/* On touch the keyboard would cover the list, so it waits for a tap. */}
+      <TextField label="Find a board" icon={<Search size={14} aria-hidden />} placeholder="Find a board" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!isTouch()} />
       <div className={s.list}>
         {rows.map(({ board, positions }) => (
           <button key={board.id} type="button" className={s.option} onClick={() => onPick(board)}>

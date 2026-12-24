@@ -2,6 +2,7 @@ import Konva from 'konva';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { Circle, Group, Image as KImage, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva';
+import { byFinger } from '@/lib/longPress';
 import { mediaUrl } from '@/lib/media';
 import { boundsOf, boundsOfAll, elementsIn, toBoard, zoomAt } from './doc';
 import { DRAWN_TYPES, themeInk } from './drawing';
@@ -482,6 +483,7 @@ export function BoardCanvas(props: CanvasProps) {
   const onContext = useCallback((id: string, e: Konva.KonvaEventObject<PointerEvent>) => {
     e.evt.preventDefault();
     const { selected: sel, onSelect, tool: t } = live.current;
+    if (byFinger() && DRAW_TOOLS.has(t)) return;
     // With a drawing tool the menu is the tool's own, wherever you click.
     if (t !== 'select') return live.current.onContext(null, { x: e.evt.clientX, y: e.evt.clientY });
     if (!sel.has(id)) onSelect([id], 'set');
@@ -697,6 +699,8 @@ export function BoardCanvas(props: CanvasProps) {
       onPointerLeave={() => setLockAt(null)}
       onContextMenu={(e) => {
         e.preventDefault();
+        // A finger or pen resting before it draws is not asking for a menu; the tool's panel has the same settings.
+        if (byFinger() && DRAW_TOOLS.has(tool)) return;
         // On an element its own handler opens the menu; here is empty space (or something locked).
         if (selecting && stage.current?.getIntersection(local(e))) return;
         if (!panMode) {

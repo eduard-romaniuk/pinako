@@ -1,12 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
+import { byFinger } from '@/lib/longPress';
 import s from './ui.module.css';
 
 /**
  * A label that appears after hovering for `delay` ms (2 s by default), or at
  * once on keyboard focus. Wrap an icon-only control that has its own
  * aria-label. It renders over the page (not inside scrolling panels, which
- * would cut it off) and stays inside the window.
+ * would cut it off) and stays inside the window. Not shown on touch.
  */
 export function Tooltip({ label, delay = 2000, align = 'center', children }: { label: string; delay?: number; align?: 'center' | 'right' | 'side'; children: ReactElement }) {
   const [show, setShow] = useState(false);
@@ -44,13 +45,14 @@ export function Tooltip({ label, delay = 2000, align = 'center', children }: { l
       ref={wrap}
       className={s.tipWrap}
       onMouseEnter={() => {
+        if (byFinger()) return;
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setShow(true), delay);
       }}
       onMouseLeave={cancel}
       onMouseDown={cancel}
       onFocus={(e) => {
-        if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) setShow(true);
+        if (!byFinger() && e.target instanceof HTMLElement && e.target.matches(':focus-visible')) setShow(true);
       }}
       onBlur={cancel}
       onKeyDown={(e) => e.key === 'Escape' && cancel()}

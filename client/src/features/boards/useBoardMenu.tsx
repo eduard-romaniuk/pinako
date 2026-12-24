@@ -7,9 +7,14 @@ import { Popover } from '@/components/ui/Popover';
 import { FolderPicker } from '@/features/folders/FolderPicker';
 import { ContextMenu, type MenuItem } from '@/components/ui/ContextMenu';
 import { toast } from '@/components/ui/Toast';
+import { plural } from '@/lib/format';
+import { mediaUrl } from '@/lib/media';
 import { ExportBoardDialog } from './ExportDialog';
 import { boardKeys, deleteBoard, duplicateBoard, fileBoards, invalidateBoards, renameBoard, unfileBoards } from './api';
 import type { BoardSummary } from './types';
+
+/** The top of a board's menu where it is a sheet. */
+const boardHeader = (b: BoardSummary) => ({ title: b.name, detail: `Board · ${plural(b.itemCount, 'item')}`, image: b.previewUrl ? mediaUrl(b.previewUrl) : undefined });
 
 const ICON = { size: 15, 'aria-hidden': true } as const;
 
@@ -100,7 +105,7 @@ export function useBoardMenu(onRemoved?: (b: BoardSummary) => void, folderId?: n
         list.push({ label: `Remove from ${folderName}`, icon: <FolderMinus {...ICON} />, onSelect: () => actions.unfile(b, folderId) });
       }
     }
-    if (can('boards:delete')) list.push({ label: 'Delete board', icon: <Trash2 {...ICON} />, separator: true, onSelect: () => actions.remove(b, () => onRemoved?.(b)) });
+    if (can('boards:delete')) list.push({ label: 'Delete board', danger: true, icon: <Trash2 {...ICON} />, separator: true, onSelect: () => actions.remove(b, () => onRemoved?.(b)) });
     return list;
   };
 
@@ -111,12 +116,12 @@ export function useBoardMenu(onRemoved?: (b: BoardSummary) => void, folderId?: n
   };
   const element = (
     <>
-      {target && <ContextMenu label={`Board ${target.board.name}`} at={target.at} items={items(target.board)} onClose={() => setTarget(null)} />}
+      {target && <ContextMenu label={`Board ${target.board.name}`} header={boardHeader(target.board)} at={target.at} items={items(target.board)} onClose={() => setTarget(null)} />}
       {exporting !== null && <ExportBoardDialog id={exporting} onClose={closeExport} />}
       {picking && (
         // The folder picker opens where the menu was.
         <span style={{ position: 'fixed', left: picking.at.x, top: picking.at.y, width: 0, height: 0 }}>
-          <Popover open onOpenChange={(open) => !open && setPicking(null)} trigger={() => null}>
+          <Popover open sheet={{ title: picking.move ? 'Move to folder' : 'Add to folder', detail: picking.board.name }} onOpenChange={(open) => !open && setPicking(null)} trigger={() => null}>
             {(close) => (
               <FolderPicker
                 checked={picking.move ? undefined : new Set(picking.board.folders.map((f) => f.id))}

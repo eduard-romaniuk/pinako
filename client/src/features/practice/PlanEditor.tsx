@@ -58,6 +58,7 @@ export function PlanEditor({ steps, planId, onChange }: { steps: Step[]; planId:
             <li
               key={i}
               className={cx(s.step, step.type === 'break' && s.breakStep, drag?.from === i && s.dragging, target && (drag.from < i ? s.dropAfter : s.dropBefore))}
+              data-touch-drag
               draggable={grabbed === i}
               onDragStart={(e) => {
                 e.dataTransfer.effectAllowed = 'move';
