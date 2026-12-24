@@ -1,11 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, Copy, Crop, Download, FileImage, Loader2, RotateCcw, Share2, Sparkles, Trash2, X } from 'lucide-react';
-import { useCallback, useState, type ReactNode } from 'react';
+import { Archive, Copy, Crop, Download, FileImage, Folder, LayoutDashboard, Loader2, RotateCcw, Share2, Sparkles, Trash2, X } from 'lucide-react';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { useCan, useInfo } from '@/api/queries';
 import type { Item } from '@/api/types';
 import { cx, IconButton } from '@/components/ui';
+import { Popover } from '@/components/ui/Popover';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { autotag, clockText, useItemAutotag } from '@/features/autotag/api';
+import { AddToBoard } from '@/features/boards/BoardPicker';
+import { FolderPicker } from '@/features/folders/FolderPicker';
 import { bulk, invalidateLibrary } from '@/features/items/bulk';
 import { confirmDeleteForever, deleteForever, moveToTrash } from '@/features/items/trash';
 import { copyImageWithToast } from '@/features/share/actions';
@@ -41,24 +44,64 @@ export function useItemRun(item: Item) {
   return { run, error, busy };
 }
 
-function ActionButton({
+/** Which of the actions show: all of them as icons, or on a phone the main ones or the rest, with their names. */
+export type ActionsPart = 'main' | 'rest';
+const Part = createContext<ActionsPart | undefined>(undefined);
+
+/** One action: an icon button named by its tooltip, or in a phone's sheet a button with its name on it. */
+export function ActionButton({
   label,
+  name = label,
   onClick,
+  href,
+  download,
   disabled,
+  busy,
   danger,
   children,
 }: {
   label: string;
-  onClick?: () => void;
+  /** The short name on a phone, where `label` says more than fits. */
+  name?: string;
+  onClick?: (e: React.MouseEvent) => void;
+  /** A link instead of a button, that saves the file as `download`. */
+  href?: string;
+  download?: string;
   disabled?: boolean;
+  busy?: boolean;
   danger?: boolean;
   children: ReactNode;
 }) {
+  const part = useContext(Part);
+  if (part) {
+    const look = { className: cx(part === 'main' ? s.mainAction : s.restAction, danger && s.dangerIcon), 'aria-label': label === name ? undefined : label };
+    const inside = (
+      <>
+        {children}
+        <span>{name}</span>
+      </>
+    );
+    return href ? (
+      <a href={href} download={download} {...look}>
+        {inside}
+      </a>
+    ) : (
+      <button type="button" disabled={disabled} aria-busy={busy} onClick={onClick} {...look}>
+        {inside}
+      </button>
+    );
+  }
   return (
     <Tooltip label={label} align="right">
-      <IconButton label={label} nativeTitle={false} onClick={onClick} disabled={disabled} className={cx(danger && s.dangerIcon)}>
-        {children}
-      </IconButton>
+      {href ? (
+        <a href={href} download={download} aria-label={label} className={s.iconLink}>
+          {children}
+        </a>
+      ) : (
+        <IconButton label={label} nativeTitle={false} onClick={onClick} disabled={disabled} aria-busy={busy} className={cx(danger && s.dangerIcon, busy && s.autotagPending)}>
+          {children}
+        </IconButton>
+      )}
     </Tooltip>
   );
 }
@@ -101,18 +144,9 @@ function AutotagButton({ item, disabled }: { item: Item; disabled: boolean }) {
   };
   return (
     <>
-      <Tooltip label={label} align="right">
-        <IconButton
-          label={label}
-          nativeTitle={false}
-          disabled={disabled || sending || pending}
-          aria-busy={pending}
-          className={cx(pending && s.autotagPending)}
-          onClick={(e) => start(e.shiftKey)}
-        >
-          {pending ? <Loader2 size={15} aria-hidden className={s.spin} /> : <Sparkles size={15} aria-hidden />}
-        </IconButton>
-      </Tooltip>
+      <ActionButton label={label} name={pending ? label : 'Auto-tag'} disabled={disabled || sending || pending} busy={pending} onClick={(e) => start(e.shiftKey)}>
+        {pending ? <Loader2 size={15} aria-hidden className={s.spin} /> : <Sparkles size={15} aria-hidden />}
+      </ActionButton>
       {error != null && (
         <span className={s.actionError} role="alert">
           {error instanceof Error ? error.message : String(error)}
@@ -124,15 +158,18 @@ function AutotagButton({ item, disabled }: { item: Item; disabled: boolean }) {
 
 /**
  * The item's actions as icon buttons: auto-tag,
- * copy, download, share, thumbnail, file, Trash.
+ * copy, download, share, thumbnail, file, Trash. A phone's sheet asks for them
+ * in two parts: `main` (which also files the item) and the `rest`.
  */
 export function ItemActions({
   item,
   canEdit,
   onDeleted,
+  part,
 }: {
   item: Item;
   canEdit: boolean;
+  part?: ActionsPart;
   /** After "Delete forever". */
   onDeleted?: () => void;
 }) {
@@ -149,63 +186,117 @@ export function ItemActions({
   const downloadLabel = touch ? 'Save to device' : art ? `Download ${art.badge}` : 'Download';
   const previewLabel = touch ? 'Save preview image to device' : 'Download preview image';
   const copyLabel = canCopyImage() ? `${copyImageLabel(item)} (Ctrl+C)` : copyImageUnavailable;
+  const share = touch && canShareFiles() && (
+    <ActionButton label="Share" onClick={() => shareItems([item])}>
+      <Share2 size={part ? 21 : 15} strokeWidth={part ? 1.8 : undefined} aria-hidden />
+    </ActionButton>
+  );
+  const icon = { size: part === 'main' ? 21 : 15, strokeWidth: part === 'main' ? 1.8 : undefined, 'aria-hidden': true } as const;
+  const main = part !== 'rest';
+  const rest = part !== 'main';
   return (
-    <>
-      {canAutotag && !item.trashedTime && <AutotagButton item={item} disabled={busy} />}
-      <Tooltip label={copyLabel} align="right">
-        <IconButton label={copyImageLabel(item)} nativeTitle={false} disabled={!canCopy(item)} onClick={() => copyImageWithToast(item)}>
-          <Copy size={15} aria-hidden />
-        </IconButton>
-      </Tooltip>
-      <Tooltip label={downloadLabel} align="right">
-        <a href={mediaUrl(item.contentUrl)} download={download} aria-label={downloadLabel} className={s.iconLink}>
-          <Download size={15} aria-hidden />
-        </a>
-      </Tooltip>
-      {art && item.previewUrl && (
-        <Tooltip label={previewLabel} align="right">
-          <a href={mediaUrl(item.previewUrl)} download={`${download.replace(/\.[^.]+$/, '')}.png`} aria-label={previewLabel} className={s.iconLink}>
-            <FileImage size={15} aria-hidden />
-          </a>
-        </Tooltip>
-      )}
-      {touch && canShareFiles() && (
-        <ActionButton label="Share" onClick={() => shareItems([item])}>
-          <Share2 size={15} aria-hidden />
+    <Part value={part}>
+      {rest && canAutotag && !item.trashedTime && <AutotagButton item={item} disabled={busy} />}
+      {rest && (
+        <ActionButton label={part ? copyImageLabel(item) : copyLabel} disabled={!canCopy(item)} onClick={() => copyImageWithToast(item)}>
+          <Copy {...icon} />
         </ActionButton>
       )}
-      {canThumbnail && !item.trashedTime && (
+      {part === 'main' && !item.trashedTime && <FilingActions item={item} />}
+      {part === 'main' && share}
+      {main && (
+        <ActionButton label={downloadLabel} name="Save" href={mediaUrl(item.contentUrl)} download={download}>
+          <Download {...icon} />
+        </ActionButton>
+      )}
+      {rest && art && item.previewUrl && (
+        <ActionButton label={previewLabel} name="Save preview" href={mediaUrl(item.previewUrl)} download={`${download.replace(/\.[^.]+$/, '')}.png`}>
+          <FileImage {...icon} />
+        </ActionButton>
+      )}
+      {!part && share}
+      {rest && canThumbnail && !item.trashedTime && (
         <ActionButton label="Thumbnail" onClick={() => setThumbOpen(true)}>
-          <Crop size={15} aria-hidden />
+          <Crop {...icon} />
         </ActionButton>
       )}
       {thumbOpen && <ThumbnailDialog item={item} onClose={closeThumb} />}
-      {canEdit && item.inbox && !item.trashedTime && (
+      {rest && canEdit && item.inbox && !item.trashedTime && (
         <ActionButton label="Mark as filed" disabled={busy} onClick={() => run(() => bulk.markFiled([item.id]))}>
-          <Archive size={15} aria-hidden />
+          <Archive {...icon} />
         </ActionButton>
       )}
-      {canEdit && !item.trashedTime && (
-        <ActionButton label="Move to Trash" danger disabled={busy} onClick={() => run(() => moveToTrash(qc, [item.id]))}>
-          <Trash2 size={15} aria-hidden />
+      {main && canEdit && !item.trashedTime && (
+        <ActionButton label="Move to Trash" name="Trash" danger disabled={busy} onClick={() => run(() => moveToTrash(qc, [item.id]))}>
+          <Trash2 {...icon} />
         </ActionButton>
       )}
-      {canEdit && item.trashedTime && (
+      {main && canEdit && item.trashedTime && (
         <>
-          <ActionButton label="Restore from Trash" disabled={busy} onClick={() => run(() => bulk.restore([item.id]))}>
-            <RotateCcw size={15} aria-hidden />
+          <ActionButton label="Restore from Trash" name="Restore" disabled={busy} onClick={() => run(() => bulk.restore([item.id]))}>
+            <RotateCcw {...icon} />
           </ActionButton>
           <ActionButton
             label="Delete forever"
+            name="Delete"
             danger
             disabled={busy}
             onClick={() => {
               if (confirmDeleteForever(1)) run(() => deleteForever(qc, [item.id]), onDeleted);
             }}
           >
-            <X size={15} aria-hidden />
+            <X {...icon} />
           </ActionButton>
         </>
+      )}
+      {error != null && (
+        <span className={s.actionError} role="alert">
+          {error instanceof Error ? error.message : String(error)}
+        </span>
+      )}
+    </Part>
+  );
+}
+
+/** Add to folder and Add to board, first among a phone's main actions. */
+function FilingActions({ item }: { item: Item }) {
+  const can = useCan();
+  const { run, error } = useItemRun(item);
+  const folderIds = new Set(item.folders.map((f) => f.id));
+  return (
+    <>
+      {can('items:edit:folders') && (
+        <Popover
+          className={s.mainSlot}
+          sheet={{ title: 'Folders', detail: 'Tap to add the item or take it out' }}
+          trigger={({ toggle }) => (
+            <ActionButton label="Add to folder" name="Folder" onClick={toggle}>
+              <Folder size={21} strokeWidth={1.8} aria-hidden />
+            </ActionButton>
+          )}
+        >
+          {(close) => (
+            <FolderPicker
+              checked={folderIds}
+              onPick={(f) => {
+                close();
+                void run(() => (folderIds.has(f.id) ? bulk.removeFromFolder(f.id, [item.id]) : bulk.addToFolder(f.id, [item.id])));
+              }}
+            />
+          )}
+        </Popover>
+      )}
+      {can('boards:edit') && can('boards:list') && (
+        <AddToBoard
+          ids={[item.id]}
+          className={s.mainSlot}
+          sheet={{ title: 'Add to board' }}
+          trigger={({ toggle }) => (
+            <ActionButton label="Add to board" name="Board" onClick={toggle}>
+              <LayoutDashboard size={21} strokeWidth={1.8} aria-hidden />
+            </ActionButton>
+          )}
+        />
       )}
       {error != null && (
         <span className={s.actionError} role="alert">

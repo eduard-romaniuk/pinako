@@ -92,11 +92,11 @@ export function Section({ id, title, defaultOpen = true, extra, children }: { id
 }
 
 /** The item's name, edited in place; without one, the download name shows greyed out. */
-export function ItemName({ item }: { item: Item }) {
+export function ItemName({ item, readOnly = false }: { item: Item; readOnly?: boolean }) {
   const can = useCan();
   const save = useSaveItem(item);
   const generated = downloadBase(item);
-  if (!can('items:edit:name'))
+  if (readOnly || !can('items:edit:name'))
     return (
       <h2 className={cx(s.name, !item.name && s.nameGenerated)}>
         <MiddleEllipsis text={item.name || generated} />

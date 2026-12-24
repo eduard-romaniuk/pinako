@@ -732,3 +732,7 @@ button.chipExc:hover {
 :global(:root:has([data-upload-bar])) .toast {
   bottom: calc(var(--space-3) + 76px);
 }
+/* And of the item page's sheet while it is short. */
+:global(:root:has([data-pull-sheet])) .toast {
+  bottom: calc(var(--space-3) + 124px);
+}

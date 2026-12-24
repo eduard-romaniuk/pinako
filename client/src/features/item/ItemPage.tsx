@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, ChevronLeft, Maximize, MessageSquarePlus, MessageSquareText, PanelRight } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ChevronLeft, Ellipsis, Maximize, MessageSquarePlus, MessageSquareText, PanelRight } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { get } from '@/api/client';
 import { useCan } from '@/api/queries';
@@ -10,12 +10,14 @@ import { mediaUrl } from '@/lib/media';
 import { usePanelsHidden } from '@/lib/panels';
 import { itemKey, useItem } from './api';
 import { ItemActions } from './ItemActions';
-import { focusTagInput } from './ItemDetails';
+import { focusTagInput, ItemDetails, ItemName } from './ItemDetails';
 import { ItemInspector } from '@/features/inspector/Inspector';
 import { InspectorPanel } from '@/features/inspector/InspectorPanel';
 import { useInspector } from '@/features/inspector/useInspector';
-import { useIsPhone } from '@/lib/device';
-import { MenuButton } from '@/components/ui/PhoneBar';
+import { useIsPhone, useIsTouch } from '@/lib/device';
+import { BarButton } from '@/components/ui/PhoneBar';
+import { PullSheet } from '@/components/ui/PullSheet';
+import { SwipeArea } from './SwipeArea';
 import { useItemNav } from './useItemNav';
 import { Viewer, type ViewerHandle } from './Viewer';
 import { ZoomControl } from './ZoomControl';
@@ -25,6 +27,7 @@ import { NotesLayer } from '@/features/notes/NotesLayer';
 import { NotesContext, useNotes } from '@/features/notes/useNotes';
 import notesCss from '@/features/notes/Notes.module.css';
 import { useViewTransform } from '@/features/viewer-tools/useViewTransform';
+import { PhoneViewMenu } from '@/features/viewer-tools/PhoneViewMenu';
 import { ViewToolbar } from '@/features/viewer-tools/ViewToolbar';
 import { copyImageWithToast } from '@/features/share/actions';
 import { useItemMenu } from '@/features/share/ItemMenu';
@@ -71,9 +74,10 @@ export function ItemPage() {
   };
   const panelsHidden = usePanelsHidden();
   const inspector = useInspector();
-  // On a phone the details sit under the image instead.
+  // On a phone the details are a sheet at the bottom instead, pulled up to see all of them.
   const phone = useIsPhone();
-  const detailsShown = phone ? !panelsHidden : inspector.visible;
+  const touch = useIsTouch();
+  const [sheetOpen, setSheetOpen] = useState(false);
   const item = useItem(id);
   const viewer = useRef<ViewerHandle>(null);
   // The view tools reset on each item.
@@ -107,7 +111,20 @@ export function ItemPage() {
   }, [nav.next, nav.prev, qc]);
 
   const data = item.data;
-  const notes = useNotes(data, view.transform);
+  // A phone has no room to place notes: there they are only read.
+  const notes = useNotes(data, view.transform, phone);
+  // A note picked in the sheet shows on the image, which the sheet covers.
+  const sheetNotes = useMemo<typeof notes>(
+    () =>
+      notes && {
+        ...notes,
+        select: (i, reveal) => {
+          if (i !== null) setSheetOpen(false);
+          notes.select(i, reveal);
+        },
+      },
+    [notes],
+  );
 
   const itemMenu = useItemMenu();
 
@@ -142,7 +159,8 @@ export function ItemPage() {
 
   // E: the tag field sits in the inspector; show it and open its section first.
   const addTags = () => {
-    if (!phone && !inspector.shown) inspector.toggle();
+    if (phone) setSheetOpen(true);
+    else if (!inspector.shown) inspector.toggle();
     setTagsOpen(true);
     focusTagInput();
   };
@@ -160,6 +178,8 @@ export function ItemPage() {
       else if (e.key === 'ArrowRight') go(nav.next);
       else if (e.key === 'Escape' && notes?.escape()) {
         // Leaving a note comes before leaving the page.
+      } else if (e.key === 'Escape' && phone && sheetOpen) {
+        setSheetOpen(false);
       } else if (e.key === 'Escape' && inspector.visible && !inspector.docked && !phone) {
         // So does closing an inspector that lies over the image.
         inspector.close();
@@ -171,80 +191,135 @@ export function ItemPage() {
   });
 
   const fitSwitch = <Segmented label="Image fit" options={FITS} value={zoom.zoomed ? null : fit} onChange={setFit} />;
+  const onDeleted = () => navigate(listPath, { replace: true });
+  const step = (dir: 1 | -1) => go(dir > 0 ? nav.next : nav.prev);
+  const openMenu = (e: React.MouseEvent) => {
+    if (!data) return;
+    const extra: MenuItem[] = notes?.canEdit
+      ? [
+          {
+            label: 'Add note',
+            icon: <MessageSquarePlus size={15} aria-hidden />,
+            shortcut: menuKey('item.addNote'),
+            disabled: notes.paused,
+            hint: 'Reset the view to edit notes',
+            onSelect: notes.startAdd,
+          },
+        ]
+      : [];
+    itemMenu.menu(e, { item: data, extra, page: true, addTags: canEdit && !panelsHidden ? addTags : undefined, onDeleted });
+  };
   const position = nav.position && nav.total ? `${nav.position.toLocaleString()} of ${nav.total.toLocaleString()}` : null;
 
+  const phoneBar = (
+    <header className={s.phoneBar}>
+      <BarButton label={`Back to ${listTitle}`} onClick={back}>
+        <ChevronLeft size={24} strokeWidth={1.8} aria-hidden />
+      </BarButton>
+      {/* With fingers a swipe does it; a narrow window with a mouse gets buttons. */}
+      {!touch && (
+        <BarButton label="Previous item (←)" disabled={nav.prev === null} onClick={() => go(nav.prev)}>
+          <ArrowLeft size={18} aria-hidden />
+        </BarButton>
+      )}
+      <h1 className={s.phoneTitle}>{position ?? `Item #${id}`}</h1>
+      {!touch && (
+        <BarButton label="Next item (→)" disabled={nav.next === null} onClick={() => go(nav.next)}>
+          <ArrowRight size={18} aria-hidden />
+        </BarButton>
+      )}
+      {data?.previewUrl && (
+        <PhoneViewMenu
+          tools={view}
+          notes={notes?.notes.length ? { count: notes.notes.length, shown: notes.shown, onToggle: () => notes.setShown(!notes.shown) } : undefined}
+          zoomed={zoom.zoomed}
+          onZoom={() => (zoom.zoomed ? viewer.current?.fit() : viewer.current?.zoomTo(1))}
+          onFullscreen={() => viewer.current?.toggleFullscreen()}
+        />
+      )}
+      {data && (
+        <BarButton label="More" aria-haspopup="menu" onClick={openMenu}>
+          <Ellipsis size={22} strokeWidth={1.8} aria-hidden />
+        </BarButton>
+      )}
+    </header>
+  );
+
   return (
-    <main className={cx(s.page, !(detailsShown && item.data) && s.pageFull)}>
+    <main className={cx(s.page, !(inspector.visible && item.data) && s.pageFull)}>
       <div className={s.column}>
-        <header className={s.head}>
-          <MenuButton />
-          <Link
-            to={listPath}
-            className={s.back}
-            onClick={(e) => {
-              e.preventDefault();
-              back();
-            }}
-          >
-            <ChevronLeft size={15} aria-hidden />
-            <span className={s.backTitle}>{listTitle}</span>
-          </Link>
-          <span className={s.title}>
-            Item #{id}
-            {position && <span className={s.position}> · {position}</span>}
-          </span>
-          <div className={s.arrows}>
-            <IconButton label="Previous item (←)" disabled={nav.prev === null} onClick={() => go(nav.prev)}>
-              <ArrowLeft size={15} aria-hidden />
-            </IconButton>
-            <IconButton label="Next item (→)" disabled={nav.next === null} onClick={() => go(nav.next)}>
-              <ArrowRight size={15} aria-hidden />
-            </IconButton>
-          </div>
-          {/* No viewer tools without an item. */}
-          {!item.isError && (
-            <>
-              <span className={s.spacer} />
-              <span className={s.fitInline}>{fitSwitch}</span>
-              <ZoomControl
-                scale={zoom.scale}
-                zoomed={zoom.zoomed}
-                onZoom={(z) => viewer.current?.zoomTo(z)}
-                onStep={(dir) => viewer.current?.zoomStep(dir)}
-                onFit={() => viewer.current?.fit()}
-              />
-              <ViewToolbar tools={view} folded={!phone && fitSwitch} />
-              {notes && notes.notes.length > 0 && (
-                <Tooltip label={withKey(notes.shown ? 'Hide notes' : 'Show notes', 'item.notes')}>
-                  <IconButton
-                    label={withKey(notes.shown ? 'Hide notes' : 'Show notes', 'item.notes')}
-                    nativeTitle={false}
-                    aria-pressed={notes.shown}
-                    className={s.notesToggle}
-                    onClick={() => notes.setShown(!notes.shown)}
-                  >
-                    <MessageSquareText size={15} aria-hidden />
-                    <span>{notes.notes.length}</span>
+        {phone ? (
+          phoneBar
+        ) : (
+          <header className={s.head}>
+            <Link
+              to={listPath}
+              className={s.back}
+              onClick={(e) => {
+                e.preventDefault();
+                back();
+              }}
+            >
+              <ChevronLeft size={15} aria-hidden />
+              <span className={s.backTitle}>{listTitle}</span>
+            </Link>
+            <span className={s.title}>
+              Item #{id}
+              {position && <span className={s.position}> · {position}</span>}
+            </span>
+            <div className={s.arrows}>
+              <IconButton label="Previous item (←)" disabled={nav.prev === null} onClick={() => go(nav.prev)}>
+                <ArrowLeft size={15} aria-hidden />
+              </IconButton>
+              <IconButton label="Next item (→)" disabled={nav.next === null} onClick={() => go(nav.next)}>
+                <ArrowRight size={15} aria-hidden />
+              </IconButton>
+            </div>
+            {/* No viewer tools without an item. */}
+            {!item.isError && (
+              <>
+                <span className={s.spacer} />
+                <span className={s.fitInline}>{fitSwitch}</span>
+                <ZoomControl
+                  scale={zoom.scale}
+                  zoomed={zoom.zoomed}
+                  onZoom={(z) => viewer.current?.zoomTo(z)}
+                  onStep={(dir) => viewer.current?.zoomStep(dir)}
+                  onFit={() => viewer.current?.fit()}
+                />
+                <ViewToolbar tools={view} folded={fitSwitch} />
+                {notes && notes.notes.length > 0 && (
+                  <Tooltip label={withKey(notes.shown ? 'Hide notes' : 'Show notes', 'item.notes')}>
+                    <IconButton
+                      label={withKey(notes.shown ? 'Hide notes' : 'Show notes', 'item.notes')}
+                      nativeTitle={false}
+                      aria-pressed={notes.shown}
+                      className={s.notesToggle}
+                      onClick={() => notes.setShown(!notes.shown)}
+                    >
+                      <MessageSquareText size={15} aria-hidden />
+                      <span>{notes.notes.length}</span>
+                    </IconButton>
+                  </Tooltip>
+                )}
+                <Tooltip label={withKey('Fullscreen', 'item.fullscreen')}>
+                  <IconButton label={withKey('Fullscreen', 'item.fullscreen')} nativeTitle={false} onClick={() => viewer.current?.toggleFullscreen()}>
+                    <Maximize size={15} aria-hidden />
                   </IconButton>
                 </Tooltip>
-              )}
-              <Tooltip label={withKey('Fullscreen', 'item.fullscreen')}>
-                <IconButton label={withKey('Fullscreen', 'item.fullscreen')} nativeTitle={false} onClick={() => viewer.current?.toggleFullscreen()}>
-                  <Maximize size={15} aria-hidden />
-                </IconButton>
-              </Tooltip>
-              {/* With the panels hidden (Tab), the inspector's actions move up here. */}
-              {data && panelsHidden && <ItemActions item={data} canEdit={canEdit} onDeleted={() => navigate(listPath, { replace: true })} />}
-              {!phone && !panelsHidden && (
-                <Tooltip label={withKey(inspector.shown ? 'Hide inspector' : 'Show inspector', 'item.inspector')} align="right">
-                  <IconButton label={withKey('Inspector', 'item.inspector')} nativeTitle={false} aria-pressed={inspector.shown} onClick={inspector.toggle}>
-                    <PanelRight size={15} aria-hidden />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </>
-          )}
-        </header>
+                {/* With the panels hidden (Tab), the inspector's actions move up here. */}
+                {data && panelsHidden && <ItemActions item={data} canEdit={canEdit} onDeleted={onDeleted} />}
+                {!panelsHidden && (
+                  <Tooltip label={withKey(inspector.shown ? 'Hide inspector' : 'Show inspector', 'item.inspector')} align="right">
+                    <IconButton label={withKey('Inspector', 'item.inspector')} nativeTitle={false} aria-pressed={inspector.shown} onClick={inspector.toggle}>
+                      <PanelRight size={15} aria-hidden />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </>
+            )}
+          </header>
+        )}
 
         {item.isPending ? (
           <div className={s.center}>
@@ -269,7 +344,7 @@ export function ItemPage() {
                 // The fit modes are for larger screens: a phone starts with all of it.
                 fit={phone ? 'full' : fit}
                 wheel={wheel}
-                onNavigate={(dir) => go(dir > 0 ? nav.next : nav.prev)}
+                onNavigate={step}
                 canPrev={nav.prev !== null}
                 canNext={nav.next !== null}
                 onScaleChange={onScaleChange}
@@ -280,55 +355,52 @@ export function ItemPage() {
                 }}
                 // Fullscreen shows only the image, so it keeps the browser's menu there.
                 onContextMenu={(e) => {
-                  if (document.fullscreenElement) return;
-                  const extra: MenuItem[] = notes?.canEdit
-                    ? [
-                        {
-                          label: 'Add note',
-                          icon: <MessageSquarePlus size={15} aria-hidden />,
-                          shortcut: menuKey('item.addNote'),
-                          disabled: notes.paused,
-                          hint: 'Reset the view to edit notes',
-                          onSelect: notes.startAdd,
-                        },
-                      ]
-                    : [];
-                  itemMenu.menu(e, {
-                    item: item.data!,
-                    extra,
-                    page: true,
-                    addTags: canEdit && !panelsHidden ? addTags : undefined,
-                    onDeleted: () => navigate(listPath, { replace: true }),
-                  });
+                  if (!document.fullscreenElement) openMenu(e);
                 }}
                 transform={view.transform}
                 overlay={notes && <NotesLayer ctl={notes} transform={view.transform} onReveal={(el) => viewer.current?.reveal(el)} />}
                 hud={notes?.drawing && <div className={notesCss.hint}>Drag on the image to place the note · Esc cancels</div>}
               />
             ) : (
-              <NoPreview mimeType={item.data.mimeType} full />
+              <SwipeArea key={id} canPrev={nav.prev !== null} canNext={nav.next !== null} onNavigate={step}>
+                <NoPreview mimeType={item.data.mimeType} full />
+              </SwipeArea>
             )}
           </section>
         )}
       </div>
+      {data && phone && (
+        <PullSheet
+          label="Details"
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          head={
+            <div className={s.sheetHead}>
+              {/* While the sheet is short a tap on the name pulls it up; then it can be edited. */}
+              <ItemName item={data} readOnly={!sheetOpen} />
+              <div className={s.mainActions}>
+                <ItemActions key={id} item={data} canEdit={canEdit} onDeleted={onDeleted} part="main" />
+              </div>
+            </div>
+          }
+        >
+          {/* The Notes section talks to the notes over the image. */}
+          <NotesContext.Provider value={sheetNotes}>
+            <div className={s.restActions}>
+              <ItemActions key={id} item={data} canEdit={canEdit} part="rest" />
+            </div>
+            <ItemDetails item={data} name={false} notes />
+          </NotesContext.Provider>
+        </PullSheet>
+      )}
       {/* The inspector runs the full height, as on the list. */}
-      {item.data &&
-        detailsShown &&
-        (() => {
-          // The Notes section talks to the notes over the image.
-          const details = (
-            <NotesContext.Provider value={notes}>
-              <ItemInspector item={item.data} page onDeleted={() => navigate(listPath, { replace: true })} />
-            </NotesContext.Provider>
-          );
-          return phone ? (
-            <aside aria-label="Inspector" className={s.details}>
-              {details}
-            </aside>
-          ) : (
-            <InspectorPanel state={inspector}>{details}</InspectorPanel>
-          );
-        })()}
+      {data && !phone && inspector.visible && (
+        <InspectorPanel state={inspector}>
+          <NotesContext.Provider value={notes}>
+            <ItemInspector item={data} page onDeleted={onDeleted} />
+          </NotesContext.Provider>
+        </InspectorPanel>
+      )}
       {itemMenu.element}
     </main>
   );

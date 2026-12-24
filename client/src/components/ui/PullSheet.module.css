@@ -1,0 +1,96 @@
+.room {
+  flex: none;
+}
+.behind {
+  position: absolute;
+  inset: var(--phone-bar-h) 0 0;
+  z-index: 11;
+  background: var(--overlay);
+  animation: fade 0.18s;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  /* A strip of the page stays in sight, to know what this is about and to tap. */
+  height: calc(100% - var(--phone-bar-h) - 14%);
+  border-radius: 12px 12px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  transform: translateY(calc(100% - var(--peek)));
+  transition: transform 0.22s ease-out;
+}
+.open {
+  transform: none;
+}
+.open .head {
+  border-bottom: 1px solid var(--border);
+}
+.sheet[data-dragging] {
+  transition: none;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transition: none;
+  }
+  .behind {
+    animation: none;
+  }
+}
+.head {
+  flex: none;
+  position: relative;
+  padding: 0 var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+  touch-action: none;
+}
+.handle {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* Tall enough for a finger, reaching above the sheet. */
+.handle::after {
+  content: '';
+  position: absolute;
+  top: -20px;
+  right: 25%;
+  left: 25%;
+  height: 44px;
+}
+.handle::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: auto;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3) var(--space-4) var(--space-5);
+  scroll-padding-top: var(--space-3);
+}
+/* Sideways there is no height to spare. */
+@media (orientation: landscape) {
+  .sheet {
+    height: calc(100% - var(--phone-bar-h));
+  }
+}
