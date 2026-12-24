@@ -226,3 +226,6 @@
   margin-left: auto;
   font-size: var(--text-sm);
 }
+:global([data-touch]) .tab {
+  height: 44px;
+}

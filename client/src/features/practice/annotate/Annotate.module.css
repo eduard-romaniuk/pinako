@@ -250,3 +250,11 @@
 .fill > [role='group'] > button {
   flex: 1;
 }
+:global([data-touch]) .action {
+  min-width: 44px;
+  height: 44px;
+}
+:global([data-touch]) .colourSquare {
+  width: 44px;
+  height: 44px;
+}

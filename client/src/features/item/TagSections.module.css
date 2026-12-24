@@ -217,3 +217,29 @@
   font-size: var(--text-xs);
   line-height: 1.5;
 }
+
+/* Touch: taller rows, and room around each tag's buttons. */
+:global([data-touch]) .tag {
+  height: 44px;
+  padding: 0 0 0 5px;
+  font-size: var(--text-md);
+}
+:global([data-touch]) .act {
+  width: 44px;
+  height: 44px;
+  margin-left: 0;
+}
+:global([data-touch]) .rowLabel {
+  line-height: 44px;
+}
+:global([data-touch]) .reviewTag button {
+  width: 44px;
+  height: 44px;
+}
+:global([data-touch]) .reviewHead button,
+:global([data-touch]) .groupHead button {
+  height: 44px;
+}
+:global([data-touch]) .tag .name {
+  line-height: 44px;
+}

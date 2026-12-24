@@ -407,3 +407,6 @@
   max-width: 340px;
   margin: var(--space-4);
 }
+:global([data-touch]) .control {
+  height: 44px;
+}

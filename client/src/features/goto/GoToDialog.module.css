@@ -178,3 +178,10 @@
 .close {
   margin-left: auto;
 }
+/* Touch: rows, tabs and the field tall enough for a finger. */
+:global([data-touch]) :is(.row, .tab) {
+  min-height: 44px;
+}
+:global([data-touch]) .input {
+  height: 44px;
+}

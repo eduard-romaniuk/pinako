@@ -182,3 +182,11 @@
 :global([data-phone]) .minimap {
   display: none;
 }
+:global([data-touch]) .crumb {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+:global([data-phone][data-touch]) .crumb {
+  display: none;
+}

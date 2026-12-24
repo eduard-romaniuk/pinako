@@ -624,3 +624,107 @@ button.chipExc:hover {
 .middleTail {
   flex: none;
 }
+
+/* Under an open menu on touch (Backdrop). */
+.backdrop {
+  position: fixed;
+  inset: 0;
+}
+
+/*
+ * Touch: rows and controls tall enough for a finger. Buttons and icon
+ * buttons grow with --control-h; the rest is here.
+ */
+:global([data-touch]) .menuItem {
+  min-height: 44px;
+  gap: 12px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+/* A finger that lifts leaves the hover behind on what it touched last. */
+:global([data-touch]) .menuItem:hover:not(:active, :focus-visible) {
+  background: none;
+}
+:global([data-touch]) .menuItem svg {
+  width: 18px;
+  height: 18px;
+}
+:global([data-touch]) .menuShortcut {
+  font-size: var(--text-md);
+}
+:global([data-touch]) .menuBack {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+:global([data-touch]) .menuDanger:not(:disabled) {
+  color: var(--danger);
+}
+.menuHint {
+  margin: -8px 12px 8px 42px;
+  color: var(--subtle);
+  font-size: var(--text-sm);
+}
+/* A long menu scrolls inside itself: its submenus open in place, so nothing sticks out. */
+:global([data-touch]) .contextMenu {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}
+:global([data-touch]) .menuLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:global([data-touch]) .menuSlider,
+:global([data-touch]) .menuSwatches {
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 15px;
+}
+:global([data-touch]) .menuSlider input {
+  height: 32px;
+}
+:global([data-touch]) .swatchRow {
+  gap: 0;
+  margin: 0 -6px;
+}
+/* The dot keeps a size that reads as a colour; the space around it is part of the button. */
+:global([data-touch]) .swatch {
+  width: 32px;
+  height: 32px;
+  margin: 6px;
+}
+:global([data-touch]) .swatch::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+:global([data-touch]) .segment {
+  position: relative;
+  min-width: 44px;
+  height: 38px;
+}
+:global([data-touch]) .segment::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+:global([data-touch]) :is(.chip, .select) {
+  height: 44px;
+}
+:global([data-touch]) .chip {
+  padding: 0 14px;
+}
+:global([data-touch]) .switch {
+  margin: 0;
+}
+:global([data-touch]) .switch::before {
+  content: '';
+  position: absolute;
+  inset: -12px -5px;
+}
+/* Clear of the bar with the selection's actions. */
+:global(:root:has([data-selection-bar])) .toast {
+  bottom: calc(var(--space-6) + 64px);
+}

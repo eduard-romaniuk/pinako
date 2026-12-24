@@ -207,3 +207,17 @@
 :global([data-phone]) .findField {
   flex: 1 1 100%;
 }
+/* Touch: links and their buttons tall enough for a finger. */
+:global([data-touch]) .back {
+  min-height: 44px;
+}
+:global([data-touch]) :is(.link, .addLink, .linkForm) {
+  height: 44px;
+}
+:global([data-touch]) .linkForm input {
+  height: 100%;
+}
+:global([data-touch]) .linkRemove {
+  width: 44px;
+  height: 100%;
+}

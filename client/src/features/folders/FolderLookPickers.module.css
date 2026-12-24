@@ -72,3 +72,31 @@
   color: #fff;
   filter: drop-shadow(0 0 1px #0008);
 }
+
+:global([data-touch]) .iconPicker {
+  width: min(320px, 100vw - 40px);
+}
+:global([data-touch]) .grid {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  max-height: 280px;
+}
+:global([data-touch]) .dots {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0;
+}
+:global([data-touch]) .dot {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  margin: 9px;
+}
+:global([data-touch]) .dot::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+/* on a phone the picker has a sheet to itself */
+:global([data-phone][data-touch]) .iconPicker {
+  width: 100%;
+}

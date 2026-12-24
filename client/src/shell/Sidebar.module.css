@@ -510,3 +510,41 @@
 .railDotMark {
   background: var(--warn);
 }
+
+/* Touch: rows a finger can hit. The folder menu opens on a long press, so its hover button goes. */
+:global([data-touch]) .item {
+  min-height: 44px;
+}
+:global([data-touch]) .more {
+  display: none;
+}
+:global([data-touch]) .chev,
+:global([data-touch]) .chevSpace {
+  width: 32px;
+  height: 44px;
+  margin-left: -4px;
+}
+/* The arrow reaches over the row's left padding, where nothing else is. */
+:global([data-touch]) .chev {
+  position: relative;
+}
+:global([data-touch]) .chev::after {
+  content: '';
+  position: absolute;
+  inset: 0 -4px 0 -8px;
+}
+:global([data-touch]) :is(.addButton, .signOut) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+}
+:global([data-touch]) :is(.railItem, .railAvatar) {
+  width: 44px;
+  height: 44px;
+}
+:global([data-touch]) .railDot {
+  top: 11px;
+  right: 11px;
+}

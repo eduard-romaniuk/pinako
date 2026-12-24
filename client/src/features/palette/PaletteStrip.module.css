@@ -30,3 +30,6 @@
   border-top-right-radius: var(--radius-sm);
   filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
 }
+:global([data-touch]) .swatch {
+  height: 44px;
+}

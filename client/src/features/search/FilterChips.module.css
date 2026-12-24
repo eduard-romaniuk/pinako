@@ -73,3 +73,9 @@
 .minus {
   margin-right: -2px;
 }
+
+/* Touch: the whole chip removes it, so the whole chip is finger sized. */
+:global([data-touch]) :is(button.chip, .clear, .save) {
+  height: 44px;
+  padding-inline: 14px;
+}

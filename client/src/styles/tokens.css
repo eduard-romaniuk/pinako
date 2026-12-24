@@ -195,6 +195,12 @@
   --fade-in: 150ms;
 }
 
+/* A finger needs targets of at least 44 px. */
+[data-touch] {
+  --control-h: 44px;
+  --control-h-sm: 44px;
+}
+
 /*
  * What shows behind the transparent parts of thumbnails and the viewer
  * (Settings > Appearance), set as data-transparent-bg on <html>.

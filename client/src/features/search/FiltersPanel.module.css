@@ -393,10 +393,6 @@
 :global([data-phone]) .panel input:not([type='range'], [type='checkbox']) {
   font-size: 16px;
 }
-:global([data-phone]) .row,
-:global([data-phone]) .foldToggle {
-  min-height: 44px;
-}
 /* Sideways there is no height to share between the tags and the rest: it all scrolls as one. */
 @media (max-height: 500px) {
   :global([data-phone]) .body {
@@ -411,4 +407,16 @@
     flex: none;
     max-height: 60dvh;
   }
+}
+/* Touch: rows, tabs and swatches tall enough for a finger. */
+:global([data-touch]) :is(.row, .foldToggle, .tab, .showAll) {
+  min-height: 44px;
+}
+:global([data-touch]) :is(.swatch, .customColor) {
+  height: 44px;
+}
+:global([data-touch]) .foldClear {
+  width: 44px;
+  height: 44px;
+  margin-right: 0;
 }
