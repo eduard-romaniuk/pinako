@@ -11,7 +11,7 @@ import { bulk, invalidateLibrary } from '@/features/items/bulk';
 import { usePrefSize, usePrefSubfoldersCollapsed } from '@/lib/prefs';
 import { useInView } from '@/lib/useInView';
 import { FolderGlyph, tintedText } from './FolderGlyph';
-import { FolderMenu, MenuAt, NameInput, useFolderMenuActions, type FolderMenuActions } from './FolderMenu';
+import { FolderMenu, folderHeader, MenuAt, NameInput, useFolderMenuActions, type FolderMenuActions } from './FolderMenu';
 import { useBoards } from '@/features/boards/api';
 import { BOARD_TYPE, boardDragProps } from '@/features/boards/folderDrop';
 import type { BoardSummary } from '@/features/boards/types';
@@ -116,7 +116,7 @@ function useFolderCard(folder: Folder, actions: FolderMenuActions, hasMenu: bool
       },
     },
     menu: menuAt && (
-      <MenuAt at={menuAt} onClose={() => setMenuAt(null)}>
+      <MenuAt at={menuAt} header={folderHeader(folder)} onClose={() => setMenuAt(null)}>
         <FolderMenu folder={folder} actions={actions} close={() => setMenuAt(null)} onRename={() => setRenaming(true)} hasChildren={hasChildren} />
       </MenuAt>
     ),

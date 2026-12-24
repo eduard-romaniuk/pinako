@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useFolders } from '@/api/queries';
 import type { Folder } from '@/api/types';
 import { cx, Highlight, TextField } from '@/components/ui';
+import { isTouch } from '@/lib/device';
 import { fuzzyFilter } from '@/lib/fuzzy';
 import { buildTree, folderPath, visibleNodes } from '@/shell/folderTree';
 import s from './FolderPicker.module.css';
@@ -46,7 +47,8 @@ export function FolderPicker({
   }, [folders, q, exclude]);
   return (
     <div className={s.picker}>
-      <TextField label="Find a folder" icon={<Search size={14} aria-hidden />} placeholder="Find a folder" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+      {/* On touch the keyboard would cover the list, so it waits for a tap. */}
+      <TextField label="Find a folder" icon={<Search size={14} aria-hidden />} placeholder="Find a folder" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!isTouch()} />
       <div className={s.list}>
         {onTopLevel && !q.trim() && (
           <button type="button" className={s.option} style={{ paddingLeft: 8 }} onClick={onTopLevel}>

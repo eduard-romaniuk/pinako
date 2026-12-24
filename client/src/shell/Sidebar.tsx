@@ -38,7 +38,7 @@ import { autoTagsLabel } from '@/features/folders/autoTags';
 import { FolderGlyph, tintedText } from '@/features/folders/FolderGlyph';
 import { TABS as GOTO_TABS } from '@/features/goto/goto';
 import { openGoTo } from '@/features/goto/store';
-import { FolderMenu, NameInput, useFolderMenuActions, useNewSubfolderRequests, type FolderMenuActions } from '@/features/folders/FolderMenu';
+import { FolderMenu, folderHeader, NameInput, useFolderMenuActions, useNewSubfolderRequests, type FolderMenuActions } from '@/features/folders/FolderMenu';
 import { useBoards } from '@/features/boards/api';
 import { ITEMS_TYPE, useItemDrop } from '@/features/folders/useItemDrop';
 import { BOARD_TYPE, useBoardDrop } from '@/features/boards/folderDrop';
@@ -280,6 +280,7 @@ function FolderRow({
       {hasMenu && !renaming && (
         <Popover
           align="left"
+          sheet={folderHeader(folder)}
           open={menuOpen}
           onOpenChange={setMenuOpen}
           trigger={({ open, toggle }) => (

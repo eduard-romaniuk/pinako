@@ -67,3 +67,35 @@
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-pop);
 }
+
+/* Touch: rows for a finger, as in ContextMenu. */
+:global([data-touch]) .menuItem {
+  min-height: 44px;
+  gap: 12px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+:global([data-touch]) .menuItem:hover:not(:active, :focus-visible) {
+  background: none;
+}
+:global([data-touch]) .menuItem:hover:not(:active, :focus-visible, .menuDanger, .menuBack) {
+  color: var(--text-2);
+}
+:global([data-touch]) .menuItem svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+:global([data-touch]) .menuBack {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+:global([data-touch]) .nameInput {
+  height: 44px;
+  font-size: 16px;
+}
+:global([data-touch]) .menuAt {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}

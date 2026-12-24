@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronRight, Download, FolderInput, FolderPlus, FolderTree, Pencil, Shapes, Tag, Timer, Trash2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Download, FolderInput, FolderPlus, FolderTree, Pencil, Shapes, Tag, Timer, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
@@ -8,10 +8,15 @@ import { qk, useCan, useFolders } from '@/api/queries';
 import type { Folder } from '@/api/types';
 import { cx, MenuSeparator } from '@/components/ui';
 import { ColorPicker } from '@/components/ui/ColorPicker';
+import { Backdrop, onBackdrop } from '@/components/ui/Backdrop';
 import { useMenuPlacement } from '@/components/ui/ContextMenu';
+import { Sheet, useSheets, type SheetHeader } from '@/components/ui/Sheet';
 import { folderZipSource } from '@/features/downloads/zip';
 import { useZipDownload } from '@/features/downloads/useZipDownload';
 import { practiceHref } from '@/features/practice/source';
+import { useBackCloses } from '@/lib/backCloses';
+import { useIsTouch } from '@/lib/device';
+import { plural } from '@/lib/format';
 import { usePrefIncludeSubfolders } from '@/lib/prefs';
 import { placeFolder, subtreeIds } from '@/shell/folderTree';
 import { openAutoTags } from './autoTags';
@@ -143,14 +148,35 @@ export function useFolderMenuActions({ onError, onMoved }: { onError: (e: unknow
   };
 }
 
-/** A panel at the cursor (for right-click menus with custom content). Closes on Escape or a click outside. */
-export function MenuAt({ at, onClose, children }: { at: { x: number; y: number }; onClose: () => void; children: ReactNode }) {
+/** The top of a folder's menu where it is a sheet. */
+export const folderHeader = (f: Folder): SheetHeader => ({ title: f.name, detail: `${f.kind === 'smart' ? 'Smart folder' : 'Folder'} · ${plural(f.itemCount ?? 0, 'item')}` });
+
+interface MenuAtProps {
+  at: { x: number; y: number };
+  header: SheetHeader;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+/** A right-click or long press menu with custom content: at the cursor or finger, or a sheet on a phone. */
+export function MenuAt(props: MenuAtProps) {
+  if (useSheets())
+    return (
+      <Sheet header={props.header} onClose={props.onClose}>
+        {props.children}
+      </Sheet>
+    );
+  return <PanelAt {...props} />;
+}
+
+/** A panel at the cursor. Closes on Escape or a click outside. */
+function PanelAt({ at, onClose, children }: MenuAtProps) {
   const { panel, pos } = useMenuPlacement(at);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (!panel.current?.contains(e.target as Node)) close.current();
+      if (!panel.current?.contains(e.target as Node) && !onBackdrop(e)) close.current();
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     document.addEventListener('mousedown', onDown, true);
@@ -160,11 +186,16 @@ export function MenuAt({ at, onClose, children }: { at: { x: number; y: number }
       document.removeEventListener('keydown', onKey, true);
     };
   }, []);
-  return createPortal(
-    <div ref={panel} className={s.menuAt} style={pos ?? { left: at.x, top: at.y, visibility: 'hidden' }}>
-      {children}
-    </div>,
-    document.body,
+  return (
+    <>
+      <Backdrop level={80} onClose={onClose} />
+      {createPortal(
+        <div ref={panel} className={s.menuAt} style={pos ?? { left: at.x, top: at.y, visibility: 'hidden' }}>
+          {children}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -175,6 +206,10 @@ export function FolderMenu({ folder, actions, close, onRename, hasChildren = fal
   const [iconsAt, setIconsAt] = useState<{ left: number; top: number } | null>(null);
   const iconsTimer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(iconsTimer.current), []);
+  // On touch the icons take the menu's place instead: nothing hovers, and a phone has no room beside it.
+  const touch = useIsTouch();
+  const [icons, setIcons] = useState(false);
+  useBackCloses(icons, () => setIcons(false));
   const showIcons = (anchor: HTMLElement | null, delay: number) => {
     window.clearTimeout(iconsTimer.current);
     iconsTimer.current = window.setTimeout(() => {
@@ -196,6 +231,26 @@ export function FolderMenu({ folder, actions, close, onRename, hasChildren = fal
           if (color !== folder.color) actions.setLook(folder, { color });
         }}
       />
+    );
+  const iconPicker = (
+    <IconPicker
+      current={folder.icon}
+      color={folder.color}
+      onPick={(icon) => {
+        close();
+        if (icon !== folder.icon) actions.setLook(folder, { icon });
+      }}
+    />
+  );
+  if (icons)
+    return (
+      <div className={s.menu}>
+        <button type="button" className={cx(s.menuItem, s.menuBack)} aria-label="Back from Change icon" onClick={() => setIcons(false)}>
+          <ChevronLeft size={18} aria-hidden />
+          Change icon
+        </button>
+        {iconPicker}
+      </div>
     );
   if (moving)
     return (
@@ -267,8 +322,8 @@ export function FolderMenu({ folder, actions, close, onRename, hasChildren = fal
             aria-haspopup="menu"
             aria-expanded={iconsAt !== null}
             className={cx(s.menuItem, iconsAt && s.menuItemOpen)}
-            onMouseEnter={(e) => showIcons(e.currentTarget, 100)}
-            onClick={(e) => showIcons(iconsAt ? null : e.currentTarget, 0)}
+            onMouseEnter={(e) => !touch && showIcons(e.currentTarget, 100)}
+            onClick={(e) => (touch ? setIcons(true) : showIcons(iconsAt ? null : e.currentTarget, 0))}
             onKeyDown={(e) => {
               if (e.key === 'ArrowRight') {
                 e.preventDefault();
@@ -282,14 +337,7 @@ export function FolderMenu({ folder, actions, close, onRename, hasChildren = fal
           </button>
           {iconsAt && (
             <div role="menu" aria-label="Icons" className={s.iconMenu} style={iconsAt} onMouseEnter={() => window.clearTimeout(iconsTimer.current)}>
-              <IconPicker
-                current={folder.icon}
-                color={folder.color}
-                onPick={(icon) => {
-                  close();
-                  if (icon !== folder.icon) actions.setLook(folder, { icon });
-                }}
-              />
+              {iconPicker}
             </div>
           )}
           <div onMouseEnter={() => showIcons(null, 150)}>
