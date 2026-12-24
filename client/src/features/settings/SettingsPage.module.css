@@ -396,8 +396,8 @@
   gap: var(--space-2) var(--space-4);
 }
 :global([data-phone]) .row > .rowText {
-  flex: 1 1 140px;
-  min-width: 140px;
+  flex: 1 1 110px;
+  min-width: 110px;
 }
 :global([data-phone]) .row > .rowControl {
   min-width: 0;
@@ -411,4 +411,61 @@
 }
 :global([data-phone]) .rowControl select {
   max-width: 100%;
+}
+/* The sections are one row that scrolls sideways, the server's after a line. */
+:global([data-phone]) .nav {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* to the screen's edges, fading out where there is more */
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 0 40px 0 var(--space-3);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+:global([data-phone]) .navGroup {
+  flex: none;
+  flex-direction: row;
+}
+:global([data-phone]) .navGroup + .navGroup {
+  margin: 0 0 0 var(--space-2);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--border);
+}
+:global([data-phone]) .navLabel {
+  display: none;
+}
+:global([data-phone]) .navItem {
+  flex: none;
+  height: 40px;
+  white-space: nowrap;
+}
+:global([data-phone]) .layout {
+  gap: var(--space-3);
+}
+/* Account forms: the fields fill the width under their name. */
+:global([data-phone]) .formRow .row {
+  flex-direction: column;
+  align-items: stretch;
+}
+:global([data-phone]) .formRow .row > .rowText {
+  flex: none;
+}
+:global([data-phone]) .formRow .rowControl {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+:global([data-phone]) .formRow label > span:has(> input) {
+  flex: 1;
+  min-width: 0;
+}
+:global([data-phone]) .formRow .rowControl > .stack {
+  flex: 1;
+  min-width: 0;
+}
+:global([data-phone]) .formRow .stack label > span:has(> input) {
+  flex: none;
+  width: 100%;
+}
+:global([data-phone]) .formRow input {
+  width: 100%;
 }
