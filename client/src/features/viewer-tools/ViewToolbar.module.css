@@ -30,3 +30,16 @@
 .hidden {
   visibility: hidden;
 }
+
+/* The phone's list of view tools. */
+.rowLabel {
+  flex: 1;
+}
+.rowValue {
+  min-width: 34px;
+  color: var(--muted);
+  text-align: right;
+}
+.rowOn {
+  color: var(--text);
+}

@@ -40,7 +40,7 @@ export interface NotesCtl {
   notes: Note[];
   shown: boolean;
   setShown: (shown: boolean) => void;
-  /** Has `items:edit:notes`. */
+  /** Has `items:edit:notes`, and not on a phone. */
   canEdit: boolean;
   /** Flipped or rotated: notes show but can't be edited. */
   paused: boolean;
@@ -62,8 +62,11 @@ export interface NotesCtl {
   save: (notes: Note[]) => Promise<boolean>;
 }
 
-/** The notes of the item open on the item page, for the viewer and the inspector. */
-export function useNotes(item: Item | undefined, transform: ViewTransform): NotesCtl | null {
+/**
+ * The notes of the item open on the item page, for the viewer and the
+ * inspector. `readOnly` where they can only be read (a phone).
+ */
+export function useNotes(item: Item | undefined, transform: ViewTransform, readOnly = false): NotesCtl | null {
   const can = useCan();
   const [shown, setShown] = useAccountPref<boolean>('pref.notes.shown', true);
   const id = item?.id ?? 0;
@@ -73,7 +76,7 @@ export function useNotes(item: Item | undefined, transform: ViewTransform): Note
   const [pending, setPending] = useState<{ id: number; notes: Note[] } | null>(null);
   const saveItem = useSaveItem(item ?? ({ id: 0, version: 0 } as Item));
 
-  const canEdit = can('items:edit:notes');
+  const canEdit = can('items:edit:notes') && !readOnly;
   const paused = transform.flipH || transform.flipV || transform.rotate !== 0;
   const editable = canEdit && !paused;
   const notes = pending && pending.id === id ? pending.notes : (item?.notes ?? []);

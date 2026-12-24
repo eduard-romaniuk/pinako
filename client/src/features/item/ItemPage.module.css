@@ -61,11 +61,6 @@
   flex: 1;
   padding: var(--space-8);
 }
-/* On a phone the inspector sits under the image. */
-.details {
-  padding: var(--space-4);
-  background: var(--sidebar);
-}
 .head > * {
   flex-shrink: 0;
 }
@@ -265,17 +260,127 @@ input.nameGenerated {
   gap: 6px;
 }
 
+/* A phone: a slim bar, the image, and the details in a sheet over the bottom. */
 :global([data-phone]) .page {
+  position: relative;
   /* minmax: a long file name must not widen the page */
   grid-template-columns: minmax(0, 1fr);
-  height: auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  /* clip, not hidden: a field in the sheet that takes focus must not scroll the page */
+  overflow: clip;
 }
-/* no item: the message stays centred in the window */
-:global([data-phone]) .page:has(.center) {
-  height: 100dvh;
+:global([data-phone]) .main {
+  padding: 0;
 }
-:global([data-phone]) .details {
-  border-top: 1px solid var(--border-soft);
+.phoneBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: var(--phone-bar-h);
+  padding: 0 6px;
+  background: var(--bg-bar);
+}
+.phoneTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--text-md);
+  font-weight: 400;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Pinching beside the image must not zoom the page either. */
+:global([data-touch]) .column,
+:global([data-touch][data-phone]) .page {
+  touch-action: pan-x pan-y;
+}
+
+/* The sheet: the name, the main actions, and pulled up everything else. */
+.sheetHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mainActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.mainSlot,
+.mainActions > .mainAction {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 96px;
+}
+.mainAction {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.restActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: var(--space-2);
+}
+.restAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+:is(.mainAction, .restAction):active {
+  background: var(--hover);
+}
+:is(.mainAction, .restAction):disabled {
+  opacity: 0.5;
+}
+/* No room for them above a keyboard. */
+:global([data-typing]) .mainActions {
+  display: none;
+}
+/* Sideways the name and the actions share a row. */
+@media (orientation: landscape) {
+  .sheetHead {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .sheetHead > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .mainActions {
+    flex: 0 0 min(400px, 60%);
+    flex-wrap: nowrap;
+  }
+  .mainAction {
+    height: 46px;
+    gap: 2px;
+  }
 }
 .iconLink {
   display: inline-flex;
@@ -329,43 +434,6 @@ input.nameGenerated {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* On a phone the bar takes two rows: where you are, then the view tools. */
-:global([data-phone]) .head {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  padding: 6px;
-}
-:global([data-phone]) .head > .back {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 45%;
-  min-height: 44px;
-}
-:global([data-phone]) .head > .title {
-  flex: 1 1 0;
-}
-:global([data-phone]) .head > .spacer {
-  flex: 1 0 100%;
-}
-:global([data-phone]) .fitInline {
-  display: none;
-}
-/* The image gets most of the screen, and the details start in view under it. */
-:global([data-phone]) .main {
-  flex: none;
-  height: 62dvh;
-  padding: 0;
-}
-/* sideways one row is enough */
-@media (orientation: landscape) {
-  :global([data-phone]) .head > .spacer {
-    flex: 1 0 0;
-  }
-}
-
 /* Touch: chips tall enough for a finger, their buttons as wide as they are tall. */
 :global([data-touch]) :is(.folderChip, .inboxChip, .addChip) {
   height: auto;

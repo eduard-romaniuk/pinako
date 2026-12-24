@@ -1,5 +1,5 @@
 import { LayoutDashboard, Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Popover } from '@/components/ui/Popover';
 import { Highlight, TextField } from '@/components/ui';
 import { isTouch } from '@/lib/device';
@@ -37,19 +37,12 @@ export function BoardPicker({ onPick, onNew }: { onPick: (board: BoardSummary) =
   );
 }
 
-/** "Add to board" for the inspector: a button that opens the board list. */
-export function AddToBoardButton({ ids, className, label = 'Add to board' }: { ids: number[]; className?: string; label?: string }) {
+/** Whatever `trigger` draws opens the list of boards; picking one adds the items to it. */
+export function AddToBoard({ ids, ...popover }: { ids: number[] } & Pick<ComponentProps<typeof Popover>, 'trigger' | 'className' | 'sheet'>) {
   const add = useAddToBoard();
   const addNew = useAddToNewBoard();
   return (
-    <Popover
-      align="right"
-      trigger={({ toggle, open }) => (
-        <button type="button" className={className} onClick={toggle} aria-expanded={open}>
-          <Plus size={12} aria-hidden /> {label}
-        </button>
-      )}
-    >
+    <Popover align="right" {...popover}>
       {(close) => (
         <BoardPicker
           onPick={(b) => {
@@ -64,5 +57,19 @@ export function AddToBoardButton({ ids, className, label = 'Add to board' }: { i
         />
       )}
     </Popover>
+  );
+}
+
+/** "Add to board" for the inspector: a button that opens the board list. */
+export function AddToBoardButton({ ids, className, label = 'Add to board' }: { ids: number[]; className?: string; label?: string }) {
+  return (
+    <AddToBoard
+      ids={ids}
+      trigger={({ toggle, open }) => (
+        <button type="button" className={className} onClick={toggle} aria-expanded={open}>
+          <Plus size={12} aria-hidden /> {label}
+        </button>
+      )}
+    />
   );
 }
