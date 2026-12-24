@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isTouch } from '@/lib/device';
 import { arrowSelect, clickSelect, EMPTY, restore, type Mods, type Remembered, type SelectionState } from './selection';
 
 const SAVED = 'pinako.selection';
@@ -31,12 +32,17 @@ export function rememberViewed(listKey: string, id: number) {
 /**
  * Selection over an ordered list of items. `key` names the list (page,
  * search, filters and sort): the selection survives a visit to the item
- * page and back, and starts empty for any other list.
+ * page and back, and starts empty for any other list. On touch it always starts
+ * empty: there a selection means the list is in selection mode.
  */
 export function useSelection(order: number[], key: string) {
-  const [state, setState] = useState<SelectionState>(() => {
-    return restore(readJson<Remembered>(SAVED), key, readJson(LAST_VIEWED));
+  const [start] = useState(() => {
+    const viewed = readJson<{ key: string; id: number }>(LAST_VIEWED);
+    if (isTouch()) return { state: EMPTY, returned: viewed?.key === key ? viewed.id : null };
+    const state = restore(readJson<Remembered>(SAVED), key, viewed);
+    return { state, returned: state.anchor };
   });
+  const [state, setState] = useState<SelectionState>(start.state);
   // Used up: a later visit to this list keeps its own selection.
   useEffect(() => {
     try {
@@ -45,8 +51,6 @@ export function useSelection(order: number[], key: string) {
       // storage off
     }
   }, []);
-  /** Set when the selection came back from the item page: scroll to it once. */
-  const [returned] = useState(() => state.anchor);
   const lastKey = useRef(key);
 
   // Another list (search, filters, sort): start over.
@@ -71,7 +75,8 @@ export function useSelection(order: number[], key: string) {
   return {
     ids: state.ids,
     anchor: state.anchor,
-    returned,
+    /** The item last open from this list: scroll to it once. */
+    returned: start.returned,
     set,
     click,
     moveTo,

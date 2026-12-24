@@ -10,7 +10,7 @@ import { Button, buttonClass, cx, EmptyState, ErrorBox, IconButton, MenuItem, Sw
 import { toast } from '@/components/ui/Toast';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { useIsLandscape, useIsPhone } from '@/lib/device';
+import { useIsLandscape, useIsPhone, useIsTouch } from '@/lib/device';
 import { useScrollLock } from '@/lib/scrollLock';
 import { useBackCloses } from '@/lib/backCloses';
 import { useZipDownload } from '@/features/downloads/useZipDownload';
@@ -31,6 +31,7 @@ import { usePrefLayout, usePrefListColumns, usePrefPhoneColumns, usePrefSize, us
 import { ItemGrid } from './ItemGrid';
 import { phoneColumns } from './layout';
 import { ListPhoneBar } from './ListPhoneBar';
+import { SelectionActions, SelectionTop } from './SelectionBars';
 import { LayoutSwitch, ViewMenu } from './ViewMenu';
 import { sortChange, startSort } from './sort';
 import { confirmDeleteForever, deleteForever, moveToTrash } from './trash';
@@ -107,9 +108,12 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
   const [kind, setKind] = usePrefLayout();
   const [size, setSize] = usePrefSize();
   const phone = useIsPhone();
+  const touch = useIsTouch();
   const landscape = useIsLandscape();
   const [columns, setColumns] = usePrefPhoneColumns();
   const across = phone ? phoneColumns(columns, landscape) : undefined;
+  /** The item shown large over the list. */
+  const [lightbox, setLightbox] = useState<number | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [listColumns, setListColumns] = usePrefListColumns();
   // The List layout's header sits under the sticky toolbar, whose height can wrap.
@@ -183,13 +187,25 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
   // On a phone both cover the screen: the page behind stays put, and Back closes them.
   const covered = phone && (showFilters || showInspector);
   useScrollLock(covered);
-  useBackCloses(covered, () => (showFilters ? setFiltersOpen(false) : inspector.close()));
+  // On a touch tablet they lie over the page's edge, and Back closes them too.
+  const over = touch && (showFilters || (showInspector && !inspector.docked));
+  useBackCloses(covered || over, () => (showFilters ? setFiltersOpen(false) : inspector.close()));
   const [, setTagsOpen] = useAccountPref<boolean>('pref.section.tags', true);
   const linkState = useMemo(() => ({ from: { title: backLabel ?? title, path: location.pathname + location.search } }), [backLabel, title, location.pathname, location.search]);
   const href = useCallback((p: ListItem) => `/item/${p.id}?${new URLSearchParams({ q: query })}`, [query]);
   const openItem = useCallback((p: ListItem) => navigate(href(p), { state: linkState }), [navigate, href, linkState]);
   const byId = useMemo(() => new Map(items.map((p) => [p.id, p])), [items]);
   const selectedItems = useMemo(() => selection.ids.map((id) => byId.get(id)).filter((p): p is ListItem => !!p), [selection.ids, byId]);
+
+  // On touch any selection is selection mode: taps select, and bars with its actions replace the toolbar.
+  const selecting = touch && selectedItems.length > 0;
+  useBackCloses(selecting, selection.clear);
+  // Items that left the list (filed from the Inbox, say) leave the selection too, so the mode ends with the last one.
+  const gone = touch && search.isSuccess && selectedItems.length < selection.ids.length;
+  useEffect(() => {
+    if (gone) selection.replace(selectedItems.map((p) => p.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
 
   // E adds tags to the selection: the tag field sits in the inspector, so show it and open its section.
   const addTags = () => {
@@ -400,19 +416,25 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
     />
   );
 
+  const selectionTop = <SelectionTop count={selectedItems.length} all={selectedItems.length >= items.length} onSelectAll={selection.selectAll} onCancel={selection.clear} />;
+
   return (
     <div className={s.split}>
     <main className={s.page} style={{ '--toolbar-h': `${toolbarH}px` } as CSSProperties}>
       {phone ? (
         <>
-          <ListPhoneBar
-            title={backLabel ?? title}
-            total={total}
-            search={{ open: searchOpen, setOpen: setSearchOpen, text: draft, onChange: setDraft, onSubmit: submitSearch }}
-            filters={{ count: tokens.length, onOpen: () => setFiltersOpen(true) }}
-            canUpload={can('items:create')}
-            view={viewMenu}
-          />
+          {selecting ? (
+            selectionTop
+          ) : (
+            <ListPhoneBar
+              title={backLabel ?? title}
+              total={total}
+              search={{ open: searchOpen, setOpen: setSearchOpen, text: draft, onChange: setDraft, onSubmit: submitSearch }}
+              filters={{ count: tokens.length, onOpen: () => setFiltersOpen(true) }}
+              canUpload={can('items:create')}
+              view={viewMenu}
+            />
+          )}
           {hero}
           <div className={s.phoneHead}>
             {chips}
@@ -421,56 +443,62 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
         </>
       ) : (
         <>
-          <header ref={toolbar} className={s.toolbar}>
-            <form
-              className={s.search}
-              role="search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitSearch();
-              }}
-            >
-              <TextField
-                label="Search"
-                icon={<Search size={15} aria-hidden />}
-                placeholder="Search names, descriptions and notes"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                autoComplete="off"
-                data-search-input
-              />
-            </form>
-            <Button
-              icon={<SlidersHorizontal size={15} aria-hidden />}
-              onClick={() => setFiltersOpen(!showFilters)}
-              aria-pressed={showFilters}
-              className={s.filtersButton}
-              style={tokens.length ? { borderColor: 'var(--focus)' } : undefined}
-            >
-              <span className={s.filtersLabel}>Filters</span>
-              {tokens.length > 0 && <span className={s.badge}>{tokens.length}</span>}
-            </Button>
-            {subfolders && (
-              <Tooltip label={subfolders.on ? 'Showing items in subfolders too' : 'Include subfolders'}>
-                <IconButton label="Include subfolders" nativeTitle={false} aria-pressed={subfolders.on} onClick={() => subfolders.onChange(!subfolders.on)}>
-                  <FolderTree size={15} aria-hidden />
-                </IconButton>
-              </Tooltip>
+          <header ref={toolbar} className={cx(s.toolbar, selecting && s.toolbarSelecting)}>
+            {selecting ? (
+              selectionTop
+            ) : (
+              <>
+                <form
+                  className={s.search}
+                  role="search"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitSearch();
+                  }}
+                >
+                  <TextField
+                    label="Search"
+                    icon={<Search size={15} aria-hidden />}
+                    placeholder="Search names, descriptions and notes"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    autoComplete="off"
+                    data-search-input
+                  />
+                </form>
+                <Button
+                  icon={<SlidersHorizontal size={15} aria-hidden />}
+                  onClick={() => setFiltersOpen(!showFilters)}
+                  aria-pressed={showFilters}
+                  className={s.filtersButton}
+                  style={tokens.length ? { borderColor: 'var(--focus)' } : undefined}
+                >
+                  <span className={s.filtersLabel}>Filters</span>
+                  {tokens.length > 0 && <span className={s.badge}>{tokens.length}</span>}
+                </Button>
+                {subfolders && (
+                  <Tooltip label={subfolders.on ? 'Showing items in subfolders too' : 'Include subfolders'}>
+                    <IconButton label="Include subfolders" nativeTitle={false} aria-pressed={subfolders.on} onClick={() => subfolders.onChange(!subfolders.on)}>
+                      <FolderTree size={15} aria-hidden />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                {!toolbarTight && <LayoutSwitch kind={kind} onKindChange={setKind} />}
+                {viewMenu}
+                {can('items:create') && (
+                  <Tooltip label={withKey('Upload', 'anywhere.upload')}>
+                    <Link to="/upload" className={cx(buttonClass('primary'), s.upload)}>
+                      <Upload size={15} aria-hidden /> <span className={s.uploadLabel}>Upload</span>
+                    </Link>
+                  </Tooltip>
+                )}
+                <Tooltip label={withKey(showInspector ? 'Hide inspector' : 'Show inspector', 'itemList.inspector')} align="right">
+                  <IconButton label={withKey('Inspector', 'itemList.inspector')} nativeTitle={false} aria-pressed={showInspector} onClick={showFilters ? showInspectorInstead : inspector.toggle}>
+                    <PanelRight size={15} aria-hidden />
+                  </IconButton>
+                </Tooltip>
+              </>
             )}
-            {!toolbarTight && <LayoutSwitch kind={kind} onKindChange={setKind} />}
-            {viewMenu}
-            {can('items:create') && (
-              <Tooltip label={withKey('Upload', 'anywhere.upload')}>
-                <Link to="/upload" className={cx(buttonClass('primary'), s.upload)}>
-                  <Upload size={15} aria-hidden /> <span className={s.uploadLabel}>Upload</span>
-                </Link>
-              </Tooltip>
-            )}
-            <Tooltip label={withKey(showInspector ? 'Hide inspector' : 'Show inspector', 'itemList.inspector')} align="right">
-              <IconButton label={withKey('Inspector', 'itemList.inspector')} nativeTitle={false} aria-pressed={showInspector} onClick={showFilters ? showInspectorInstead : inspector.toggle}>
-                <PanelRight size={15} aria-hidden />
-              </IconButton>
-            </Tooltip>
           </header>
 
           {hero}
@@ -591,6 +619,8 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
             linkState={linkState}
             selected={selection.set}
             anchor={selection.anchor}
+            lightbox={lightbox}
+            onLightbox={setLightbox}
             onSelectClick={(p, e) => selection.click(p.id, e)}
             onMove={selection.moveTo}
             onClearClick={selection.clear}
@@ -600,6 +630,7 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
           />
         )}
       </div>
+      {selecting && <SelectionActions items={selectedItems} context={context} hrefOf={href} onOpen={openItem} onView={(p) => setLightbox(p.id)} onTags={addTags} onGone={selection.clear} />}
     </main>
     {showFilters && <FiltersPanel tokens={tokens} onChange={setTokens} total={total} onClose={() => setFiltersOpen(false)} layout={filtersLayout} />}
     {showInspector && (

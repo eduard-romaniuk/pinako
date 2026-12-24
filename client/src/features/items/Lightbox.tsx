@@ -5,6 +5,8 @@ import { IconButton } from '@/components/ui';
 import { Viewer, type ViewerHandle } from '@/features/item/Viewer';
 import { percent } from '@/features/item/zoom';
 import { setDragOut } from '@/features/share/share';
+import { useBackCloses } from '@/lib/backCloses';
+import { useIsTouch } from '@/lib/device';
 import { mediaUrl, thumbSrc } from '@/lib/media';
 import { usePrefWheel } from '@/lib/prefs';
 import { NoPreview } from './NoPreview';
@@ -68,6 +70,7 @@ export function Lightbox({ items, startId, total, hasMore, onLoadMore, onClose, 
   }, [index, items.length, hasMore, onLoadMore]);
 
   const close = () => item && onClose(item.id);
+  useBackCloses(useIsTouch(), close);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     // The list underneath must not react to keys meant for the lightbox.
