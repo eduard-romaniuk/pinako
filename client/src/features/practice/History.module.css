@@ -278,3 +278,6 @@
     display: none;
   }
 }
+:global([data-phone]) .controls {
+  flex-wrap: wrap;
+}

@@ -8,7 +8,7 @@
 .editor {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100dvh;
   min-width: 0;
 }
 .top {
@@ -152,4 +152,33 @@
   font: inherit;
   font-size: var(--text-sm);
   outline: 0;
+}
+:global([data-phone]) .top {
+  height: var(--phone-bar-h);
+  padding: 0 var(--space-3) 0 6px;
+}
+/* the menu has All boards */
+:global([data-phone]) .crumb,
+:global([data-phone]) .slash {
+  display: none;
+}
+:global([data-phone]) .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:global([data-phone]) .status {
+  flex: none;
+  margin-left: auto;
+}
+/* sideways the tools are taller than the board */
+:global([data-phone]) .toolbar {
+  max-height: calc(100% - 80px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* no room for it next to the zoom buttons */
+:global([data-phone]) .minimap {
+  display: none;
 }

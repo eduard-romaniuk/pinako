@@ -14,6 +14,7 @@ import { Lightbox } from './Lightbox';
 import { NoPreview } from './NoPreview';
 import { layout, stepSize, TILE_GAP, type LayoutKind } from './layout';
 import s from './ItemGrid.module.css';
+import { useKeepPlace } from './useKeepPlace';
 import type { ListItem } from './useItemSearch';
 import type { Rect } from './zoomRect';
 import { neighbour, type Direction, type Mods } from './selection';
@@ -30,6 +31,8 @@ export interface ItemGridProps {
   items: ListItem[];
   kind: LayoutKind;
   size: number;
+  /** The phone layout: this many tiles across instead of `size`, and only names in the List layout. */
+  columns?: number;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
@@ -142,20 +145,22 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-export function ItemGrid({ items, kind, size, hasMore, loadingMore, onLoadMore, href, selected, anchor, onSelectClick, onMove, onClearClick, scrollTo, onBoxSelect, linkState, onSizeChange, total, list, menu }: ItemGridProps) {
+export function ItemGrid({ items, kind, size, columns: across, hasMore, loadingMore, onLoadMore, href, selected, anchor, onSelectClick, onMove, onClearClick, scrollTo, onBoxSelect, linkState, onSizeChange, total, list, menu }: ItemGridProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const navigate = useNavigate();
   const itemMenu = useItemMenu();
   const area = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const sizes = useMemo(() => items.map((p) => ({ width: p.canvasWidth, height: p.canvasHeight })), [items]);
-  const { boxes, height } = useMemo(() => layout(kind, sizes, width, size, TILE_GAP), [kind, sizes, width, size]);
+  const { boxes, height } = useMemo(() => layout(kind, sizes, width, size, TILE_GAP, across), [kind, sizes, width, size, across]);
   const [thumbnails] = usePrefThumbnails();
   const dpr = useDevicePixelRatio();
   const smallSize = useInfo().data?.config.thumbnailSize ?? 600;
   const isList = kind === 'list';
-  const columns = useMemo(() => (isList ? visibleColumns(list?.columns ?? [], width) : []), [isList, list?.columns, width]);
+  const columns = useMemo(() => (isList ? visibleColumns(across ? [] : (list?.columns ?? []), width) : []), [isList, list?.columns, width, across]);
   const tracks = columns.map((c) => c.track).join(' ');
+
+  useKeepPlace(ref, boxes, width, !!across);
 
   // Load the next page when the end of the list comes near.
   useEffect(() => {
@@ -317,7 +322,7 @@ export function ItemGrid({ items, kind, size, hasMore, loadingMore, onLoadMore, 
 
   return (
     <div ref={area} className={s.area} onMouseDown={startBand}>
-      {isList && list && <ListHeader columns={columns} tracks={tracks} options={list} />}
+      {isList && list && !across && <ListHeader columns={columns} tracks={tracks} options={list} />}
       <div ref={ref} className={s.wrap} style={{ height }}>
         {band && <div className={s.band} style={{ left: band.x, top: band.y, width: band.w, height: band.h }} />}
         {items.map((p, i) => {

@@ -1,6 +1,6 @@
 .shell {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 .content {
   flex: 1;
@@ -39,15 +39,10 @@
   }
 }
 .center {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-@media (max-width: 760px) {
-  .shell {
-    flex-direction: column;
-  }
 }
 .dropOverlay {
   position: fixed;

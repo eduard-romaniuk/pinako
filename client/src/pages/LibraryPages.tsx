@@ -7,6 +7,7 @@ import { useCan, useItemCount } from '@/api/queries';
 import { useFolders } from '@/api/queries';
 import { Button } from '@/components/ui';
 import { bulk, invalidateLibrary } from '@/features/items/bulk';
+import { PhoneBar } from '@/components/ui/PhoneBar';
 import { MissingState } from '@/components/ui';
 import { ItemListPage, SORTS } from '@/features/items/ItemListPage';
 import { splitSort } from '@/features/items/sort';
@@ -74,7 +75,13 @@ export function FolderPage() {
   const [includeSubfolders, setIncludeSubfolders] = usePrefIncludeSubfolders();
   const contents = useFolderContents(id);
   if (folders.isPending) return null;
-  if (!folder) return <MissingState title="Folder not found">It may have been deleted.</MissingState>;
+  if (!folder)
+    return (
+      <>
+        <PhoneBar title="Folder" />
+        <MissingState title="Folder not found">It may have been deleted.</MissingState>
+      </>
+    );
   if (folder.kind === 'smart') {
     const parsed = parseInput(folder.query ?? '');
     const sort = parsed.sort ?? '';

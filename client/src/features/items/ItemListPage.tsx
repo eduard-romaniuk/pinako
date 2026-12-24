@@ -6,10 +6,13 @@ import { useCan } from '@/api/queries';
 import type { Folder } from '@/api/types';
 import { Inspector } from '@/features/inspector/Inspector';
 import { useInspector } from '@/features/inspector/useInspector';
-import { Button, buttonClass, cx, EmptyState, ErrorBox, IconButton, TextField } from '@/components/ui';
+import { Button, buttonClass, cx, EmptyState, ErrorBox, IconButton, MenuItem, Switch, TextField } from '@/components/ui';
 import { toast } from '@/components/ui/Toast';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { useIsLandscape, useIsPhone } from '@/lib/device';
+import { useScrollLock } from '@/lib/scrollLock';
+import { useBackCloses } from '@/lib/backCloses';
 import { useZipDownload } from '@/features/downloads/useZipDownload';
 import { practiceHref, type Source } from '@/features/practice/source';
 import { FilterChips } from '@/features/search/FilterChips';
@@ -24,8 +27,10 @@ import { panelsHidden, usePanelsHidden } from '@/lib/panels';
 import { focusTagInput } from '@/features/item/ItemDetails';
 import { copyImageWithToast } from '@/features/share/actions';
 import { canCopy } from '@/features/share/share';
-import { usePrefLayout, usePrefListColumns, usePrefSize, usePrefSort } from '@/lib/prefs';
+import { usePrefLayout, usePrefListColumns, usePrefPhoneColumns, usePrefSize, usePrefSort } from '@/lib/prefs';
 import { ItemGrid } from './ItemGrid';
+import { phoneColumns } from './layout';
+import { ListPhoneBar } from './ListPhoneBar';
 import { LayoutSwitch, ViewMenu } from './ViewMenu';
 import { sortChange, startSort } from './sort';
 import { confirmDeleteForever, deleteForever, moveToTrash } from './trash';
@@ -101,6 +106,11 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
   const [prefSort, setPrefSort] = usePrefSort();
   const [kind, setKind] = usePrefLayout();
   const [size, setSize] = usePrefSize();
+  const phone = useIsPhone();
+  const landscape = useIsLandscape();
+  const [columns, setColumns] = usePrefPhoneColumns();
+  const across = phone ? phoneColumns(columns, landscape) : undefined;
+  const [searchOpen, setSearchOpen] = useState(false);
   const [listColumns, setListColumns] = usePrefListColumns();
   // The List layout's header sits under the sticky toolbar, whose height can wrap.
   const toolbar = useRef<HTMLElement>(null);
@@ -117,7 +127,7 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [phone]);
   const can = useCan();
   const [draft, setDraft] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -170,6 +180,10 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
     if (!inspector.shown) inspector.toggle();
   };
   const showInspector = inspector.visible && !showFilters;
+  // On a phone both cover the screen: the page behind stays put, and Back closes them.
+  const covered = phone && (showFilters || showInspector);
+  useScrollLock(covered);
+  useBackCloses(covered, () => (showFilters ? setFiltersOpen(false) : inspector.close()));
   const [, setTagsOpen] = useAccountPref<boolean>('pref.section.tags', true);
   const linkState = useMemo(() => ({ from: { title: backLabel ?? title, path: location.pathname + location.search } }), [backLabel, title, location.pathname, location.search]);
   const href = useCallback((p: ListItem) => `/item/${p.id}?${new URLSearchParams({ q: query })}`, [query]);
@@ -286,7 +300,7 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
     setEditing(true);
     setFiltersOpen(true);
   };
-  const removeRuleWord = (word: string) => {
+  const removeWord = (word: string) => {
     const p = new URLSearchParams(params);
     writeQ(p, withText(tokens, words.filter((w) => w !== word)));
     setParams(p, { replace: true });
@@ -320,130 +334,193 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
     setParams(next);
   };
 
+  const countText = total === undefined ? undefined : countLabel ? countLabel(total) : `${total.toLocaleString('en-US')} ${total === 1 ? 'item' : 'items'}`;
+  const canPractice = !!total && context.kind !== 'trash' && can('practice:use');
+  const startPractice = () => navigate(practiceHref(practiceSource()));
+  const downloadZip = () => zip.download({ query, name: title });
+  const viewMenu = (
+    <ViewMenu
+      layoutInMenu={phone || toolbarTight}
+      kind={kind}
+      onKindChange={setKind}
+      size={size}
+      onSizeChange={setSize}
+      sort={effectiveSort}
+      sortOptions={sortOptions}
+      onSortChange={changeSort}
+      inspector={{ shown: showInspector, toggle: showFilters ? showInspectorInstead : inspector.toggle }}
+      phone={
+        phone
+          ? {
+              columns,
+              onColumnsChange: setColumns,
+              more: (close) => (
+                <>
+                  {subfolders && (
+                    <label className={s.menuRow}>
+                      Include subfolders
+                      <Switch checked={subfolders.on} onChange={subfolders.onChange} />
+                    </label>
+                  )}
+                  {canPractice && (
+                    <MenuItem className={s.menuAction} onClick={startPractice}>
+                      <Timer size={16} aria-hidden /> Start drawing practice…
+                    </MenuItem>
+                  )}
+                  {!!total && (
+                    <MenuItem
+                      className={s.menuAction}
+                      disabled={zip.busy}
+                      onClick={() => {
+                        close();
+                        downloadZip();
+                      }}
+                    >
+                      <Download size={16} aria-hidden /> {zip.busy ? 'Preparing zip…' : 'Download as zip'}
+                    </MenuItem>
+                  )}
+                </>
+              ),
+            }
+          : undefined
+      }
+    />
+  );
+  const chips = !saved && (
+    <FilterChips
+      tokens={tokens}
+      text={allTokens.filter((t) => !urlTokens.includes(t))}
+      // the closed search field doesn't show what it searches for
+      textChips={phone && !searchOpen ? typedWords : undefined}
+      onRemoveText={removeWord}
+      sort={params.get('sort') ?? ''}
+      onChange={setTokens}
+      saveLabel={total ? undefined : null}
+      saveInto={context.kind === 'folder' && baseQuery ? { token: baseQuery, parent: context.folderId } : undefined}
+    />
+  );
+
   return (
     <div className={s.split}>
     <main className={s.page} style={{ '--toolbar-h': `${toolbarH}px` } as CSSProperties}>
-      <header ref={toolbar} className={s.toolbar}>
-        <form
-          className={s.search}
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitSearch();
-          }}
-        >
-          <TextField
-            label="Search"
-            icon={<Search size={15} aria-hidden />}
-            placeholder="Search names, descriptions and notes"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            autoComplete="off"
-            data-search-input
+      {phone ? (
+        <>
+          <ListPhoneBar
+            title={backLabel ?? title}
+            total={total}
+            search={{ open: searchOpen, setOpen: setSearchOpen, text: draft, onChange: setDraft, onSubmit: submitSearch }}
+            filters={{ count: tokens.length, onOpen: () => setFiltersOpen(true) }}
+            canUpload={can('items:create')}
+            view={viewMenu}
           />
-        </form>
-        <Button
-          icon={<SlidersHorizontal size={15} aria-hidden />}
-          onClick={() => setFiltersOpen(!showFilters)}
-          aria-pressed={showFilters}
-          className={s.filtersButton}
-          style={tokens.length ? { borderColor: 'var(--focus)' } : undefined}
-        >
-          <span className={s.filtersLabel}>Filters</span>
-          {tokens.length > 0 && <span className={s.badge}>{tokens.length}</span>}
-        </Button>
-        {subfolders && (
-          <Tooltip label={subfolders.on ? 'Showing items in subfolders too' : 'Include subfolders'}>
-            <IconButton label="Include subfolders" nativeTitle={false} aria-pressed={subfolders.on} onClick={() => subfolders.onChange(!subfolders.on)}>
-              <FolderTree size={15} aria-hidden />
-            </IconButton>
-          </Tooltip>
-        )}
-        {!toolbarTight && <LayoutSwitch kind={kind} onKindChange={setKind} />}
-        <ViewMenu
-          layoutInMenu={toolbarTight}
-          kind={kind}
-          onKindChange={setKind}
-          size={size}
-          onSizeChange={setSize}
-          sort={effectiveSort}
-          sortOptions={sortOptions}
-          onSortChange={changeSort}
-          inspector={{ shown: showInspector, toggle: showFilters ? showInspectorInstead : inspector.toggle }}
-        />
-        {can('items:create') && (
-          <Tooltip label={withKey('Upload', 'anywhere.upload')}>
-            <Link to="/upload" className={cx(buttonClass('primary'), s.upload)}>
-              <Upload size={15} aria-hidden /> <span className={s.uploadLabel}>Upload</span>
-            </Link>
-          </Tooltip>
-        )}
-        <Tooltip label={withKey(showInspector ? 'Hide inspector' : 'Show inspector', 'itemList.inspector')} align="right">
-          <IconButton label={withKey('Inspector', 'itemList.inspector')} nativeTitle={false} aria-pressed={showInspector} onClick={showFilters ? showInspectorInstead : inspector.toggle}>
-            <PanelRight size={15} aria-hidden />
-          </IconButton>
-        </Tooltip>
-      </header>
+          {hero}
+          <div className={s.phoneHead}>
+            {chips}
+            {headExtra}
+          </div>
+        </>
+      ) : (
+        <>
+          <header ref={toolbar} className={s.toolbar}>
+            <form
+              className={s.search}
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitSearch();
+              }}
+            >
+              <TextField
+                label="Search"
+                icon={<Search size={15} aria-hidden />}
+                placeholder="Search names, descriptions and notes"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                autoComplete="off"
+                data-search-input
+              />
+            </form>
+            <Button
+              icon={<SlidersHorizontal size={15} aria-hidden />}
+              onClick={() => setFiltersOpen(!showFilters)}
+              aria-pressed={showFilters}
+              className={s.filtersButton}
+              style={tokens.length ? { borderColor: 'var(--focus)' } : undefined}
+            >
+              <span className={s.filtersLabel}>Filters</span>
+              {tokens.length > 0 && <span className={s.badge}>{tokens.length}</span>}
+            </Button>
+            {subfolders && (
+              <Tooltip label={subfolders.on ? 'Showing items in subfolders too' : 'Include subfolders'}>
+                <IconButton label="Include subfolders" nativeTitle={false} aria-pressed={subfolders.on} onClick={() => subfolders.onChange(!subfolders.on)}>
+                  <FolderTree size={15} aria-hidden />
+                </IconButton>
+              </Tooltip>
+            )}
+            {!toolbarTight && <LayoutSwitch kind={kind} onKindChange={setKind} />}
+            {viewMenu}
+            {can('items:create') && (
+              <Tooltip label={withKey('Upload', 'anywhere.upload')}>
+                <Link to="/upload" className={cx(buttonClass('primary'), s.upload)}>
+                  <Upload size={15} aria-hidden /> <span className={s.uploadLabel}>Upload</span>
+                </Link>
+              </Tooltip>
+            )}
+            <Tooltip label={withKey(showInspector ? 'Hide inspector' : 'Show inspector', 'itemList.inspector')} align="right">
+              <IconButton label={withKey('Inspector', 'itemList.inspector')} nativeTitle={false} aria-pressed={showInspector} onClick={showFilters ? showInspectorInstead : inspector.toggle}>
+                <PanelRight size={15} aria-hidden />
+              </IconButton>
+            </Tooltip>
+          </header>
 
-      {hero}
-      <PageHeader
-        className={s.head}
-        title={title}
-        meta={
-          <>
-            {total !== undefined && (
-              <span className={s.count}>
-                {countLabel ? countLabel(total) : `${total.toLocaleString('en-US')} ${total === 1 ? 'item' : 'items'}`}
-              </span>
-            )}
-            {!!total && (
-              <Tooltip label={zip.busy ? 'Preparing zip…' : `Download ${total === 1 ? 'this item' : `all ${total.toLocaleString('en-US')}`} as a zip`}>
-                <IconButton
-                  label="Download as zip"
-                  nativeTitle={false}
-                  size="sm"
-                  bare
-                  className={s.zip}
-                  disabled={zip.busy}
-                  onClick={() => zip.download({ query, name: title })}
-                >
-                  {zip.busy ? <Loader2 size={15} className={s.spin} aria-hidden /> : <Download size={15} aria-hidden />}
-                </IconButton>
-              </Tooltip>
-            )}
-            {!!total && context.kind !== 'trash' && can('practice:use') && (
-              <Tooltip label="Start drawing practice with these items">
-                <IconButton label="Start drawing practice…" nativeTitle={false} size="sm" bare className={s.zip} onClick={() => navigate(practiceHref(practiceSource()))}>
-                  <Timer size={15} aria-hidden />
-                </IconButton>
-              </Tooltip>
-            )}
-          </>
-        }
-        actions={
-          <>
-              {!saved && (
-                <FilterChips
-                  tokens={tokens}
-                  text={allTokens.filter((t) => !urlTokens.includes(t))}
-                  sort={params.get('sort') ?? ''}
-                  onChange={setTokens}
-                  saveLabel={total ? undefined : null}
-                  saveInto={context.kind === 'folder' && baseQuery ? { token: baseQuery, parent: context.folderId } : undefined}
-                />
-              )}
-              {headExtra}
-          </>
-        }
-      />
+          {hero}
+          <PageHeader
+            className={s.head}
+            title={title}
+            meta={
+              <>
+                {countText !== undefined && <span className={s.count}>{countText}</span>}
+                {!!total && (
+                  <Tooltip label={zip.busy ? 'Preparing zip…' : `Download ${total === 1 ? 'this item' : `all ${total.toLocaleString('en-US')}`} as a zip`}>
+                    <IconButton
+                      label="Download as zip"
+                      nativeTitle={false}
+                      size="sm"
+                      bare
+                      className={s.zip}
+                      disabled={zip.busy}
+                      onClick={downloadZip}
+                    >
+                      {zip.busy ? <Loader2 size={15} className={s.spin} aria-hidden /> : <Download size={15} aria-hidden />}
+                    </IconButton>
+                  </Tooltip>
+                )}
+                {canPractice && (
+                  <Tooltip label="Start drawing practice with these items">
+                    <IconButton label="Start drawing practice…" nativeTitle={false} size="sm" bare className={s.zip} onClick={startPractice}>
+                      <Timer size={15} aria-hidden />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </>
+            }
+            actions={
+              <>
+                {chips}
+                {headExtra}
+              </>
+            }
+          />
+        </>
+      )}
       {saved && (
         <div className={s.rules}>
           <span className={s.rulesLabel}>Rules</span>
           <FilterChips
             tokens={tokens}
             text={allTokens.filter((t) => !urlTokens.includes(t))}
-            textChips={ruleWords}
-            onRemoveText={removeRuleWord}
+            textChips={phone && !searchOpen ? words : ruleWords}
+            onRemoveText={removeWord}
             readOnly={!editingRules}
             sort={sort}
             onChange={setTokens}
@@ -491,7 +568,7 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
       <div className={s.body}>
         {above && <SectionHeader label="Items" count={total} />}
         {search.isPending ? (
-          <LoadingTiles kind={kind} size={size} />
+          <LoadingTiles kind={kind} size={size} columns={across} />
         ) : search.isError ? (
           <ErrorBox error={search.error} />
         ) : items.length === 0 ? (
@@ -501,7 +578,8 @@ export function ItemListPage({ title, baseQuery = '', sorts = SORTS, ownSort, vi
             items={items}
             kind={kind}
             size={size}
-            onSizeChange={setSize}
+            columns={across}
+            onSizeChange={phone ? undefined : setSize}
             list={{ columns: listColumns, onColumnsChange: setListColumns, sort: effectiveSort, onSortChange: changeSort }}
             total={total}
             hasMore={!!search.hasNextPage}

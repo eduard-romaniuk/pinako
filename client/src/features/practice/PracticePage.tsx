@@ -198,7 +198,7 @@ export function PracticePage() {
 
   return (
     <Page width="column" as="div">
-      <PageHeader title="Practice" meta={<PracticeTabs />} />
+      <PageHeader title="Practice" tabs={<PracticeTabs />} />
       <div className={s.columns}>
         <div className={s.form}>
           <section className={s.section}>

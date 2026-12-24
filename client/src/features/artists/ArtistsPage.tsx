@@ -63,7 +63,7 @@ export function ArtistsPage() {
         meta={total !== undefined && <PageMeta>{total === 1 ? '1 artist' : `${total.toLocaleString('en-US')} artists`}</PageMeta>}
         actions={
           <>
-            <TextField label="Find an artist" icon={<Search size={14} aria-hidden />} placeholder="Find an artist" value={needle} onChange={(e) => setNeedle(e.target.value)} className={s.find} />
+            <TextField label="Find an artist" icon={<Search size={14} aria-hidden />} placeholder="Find an artist" value={needle} onChange={(e) => setNeedle(e.target.value)} className={s.find} fieldClassName={s.findField} />
             <label className={s.sort}>
               Sort
               <Select value={sort} onChange={(e) => setSort(e.target.value)} disabled={!!n} title={n ? 'Best matches come first while finding an artist' : undefined}>

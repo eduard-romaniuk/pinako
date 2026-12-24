@@ -14,7 +14,8 @@ import { focusTagInput } from './ItemDetails';
 import { ItemInspector } from '@/features/inspector/Inspector';
 import { InspectorPanel } from '@/features/inspector/InspectorPanel';
 import { useInspector } from '@/features/inspector/useInspector';
-import { PHONE, useWindowWidth } from '@/lib/shellLayout';
+import { useIsPhone } from '@/lib/device';
+import { MenuButton } from '@/components/ui/PhoneBar';
 import { useItemNav } from './useItemNav';
 import { Viewer, type ViewerHandle } from './Viewer';
 import { ZoomControl } from './ZoomControl';
@@ -71,7 +72,7 @@ export function ItemPage() {
   const panelsHidden = usePanelsHidden();
   const inspector = useInspector();
   // On a phone the details sit under the image instead.
-  const phone = useWindowWidth() < PHONE;
+  const phone = useIsPhone();
   const detailsShown = phone ? !panelsHidden : inspector.visible;
   const item = useItem(id);
   const viewer = useRef<ViewerHandle>(null);
@@ -169,12 +170,14 @@ export function ItemPage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const fitSwitch = <Segmented label="Image fit" options={FITS} value={zoom.zoomed ? null : fit} onChange={setFit} />;
   const position = nav.position && nav.total ? `${nav.position.toLocaleString()} of ${nav.total.toLocaleString()}` : null;
 
   return (
     <main className={cx(s.page, !(detailsShown && item.data) && s.pageFull)}>
       <div className={s.column}>
         <header className={s.head}>
+          <MenuButton />
           <Link
             to={listPath}
             className={s.back}
@@ -184,7 +187,7 @@ export function ItemPage() {
             }}
           >
             <ChevronLeft size={15} aria-hidden />
-            {listTitle}
+            <span className={s.backTitle}>{listTitle}</span>
           </Link>
           <span className={s.title}>
             Item #{id}
@@ -202,9 +205,7 @@ export function ItemPage() {
           {!item.isError && (
             <>
               <span className={s.spacer} />
-              <span className={s.fitInline}>
-                <Segmented label="Image fit" options={FITS} value={zoom.zoomed ? null : fit} onChange={setFit} />
-              </span>
+              <span className={s.fitInline}>{fitSwitch}</span>
               <ZoomControl
                 scale={zoom.scale}
                 zoomed={zoom.zoomed}
@@ -212,7 +213,7 @@ export function ItemPage() {
                 onStep={(dir) => viewer.current?.zoomStep(dir)}
                 onFit={() => viewer.current?.fit()}
               />
-              <ViewToolbar tools={view} folded={<Segmented label="Image fit" options={FITS} value={zoom.zoomed ? null : fit} onChange={setFit} />} />
+              <ViewToolbar tools={view} folded={!phone && fitSwitch} />
               {notes && notes.notes.length > 0 && (
                 <Tooltip label={withKey(notes.shown ? 'Hide notes' : 'Show notes', 'item.notes')}>
                   <IconButton
@@ -265,7 +266,8 @@ export function ItemPage() {
                 src={mediaUrl(item.data.previewUrl)}
                 width={item.data.canvasWidth}
                 height={item.data.canvasHeight}
-                fit={fit}
+                // There is no moving around a larger image by touch yet, so a phone shows all of it.
+                fit={phone ? 'full' : fit}
                 wheel={wheel}
                 onNavigate={(dir) => go(dir > 0 ? nav.next : nav.prev)}
                 onScaleChange={onScaleChange}

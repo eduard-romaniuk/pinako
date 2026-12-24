@@ -5,7 +5,7 @@ import { get } from '@/api/client';
 import { useCan } from '@/api/queries';
 import type { Paged, Item } from '@/api/types';
 import { buttonClass, cx, ErrorBox } from '@/components/ui';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { NestedPages, PageHeader } from '@/components/ui/PageHeader';
 import { ItemListPage } from '@/features/items/ItemListPage';
 import { tagToken } from '@/features/search/query';
 import { useTag } from '@/features/tags/api';
@@ -41,23 +41,25 @@ export function ArtistPage() {
   const hasSide = series.length > 0 || characters.length > 0;
   const hero = (
     <section className={s.artist} aria-label="Artist">
-      <PageHeader
-        above={
-          <Link to="/artists" className={s.back}>
-            <ChevronLeft size={15} aria-hidden /> Artists
-          </Link>
-        }
-        title={tagLabel(t?.names[0] ?? name)}
-        titleStyle={{ color: 'var(--tag-artist)' }}
-        actions={
-          t &&
-          can('tags:edit:names') && (
-            <Link to={`/tags?${new URLSearchParams({ tag: t.names[0]! })}`} className={buttonClass('secondary', 'sm')}>
-              <Pencil size={13} aria-hidden /> Edit artist
+      <NestedPages>
+        <PageHeader
+          above={
+            <Link to="/artists" className={s.back}>
+              <ChevronLeft size={15} aria-hidden /> Artists
             </Link>
-          )
-        }
-      />
+          }
+          title={tagLabel(t?.names[0] ?? name)}
+          titleStyle={{ color: 'var(--tag-artist)' }}
+          actions={
+            t &&
+            can('tags:edit:names') && (
+              <Link to={`/tags?${new URLSearchParams({ tag: t.names[0]! })}`} className={buttonClass('secondary', 'sm')}>
+                <Pencil size={13} aria-hidden /> Edit artist
+              </Link>
+            )
+          }
+        />
+      </NestedPages>
       {tag.isError ? (
         <ErrorBox error={tag.error} />
       ) : (

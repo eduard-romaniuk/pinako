@@ -190,3 +190,20 @@
   color: var(--muted);
   font-size: var(--text-xs);
 }
+/* The phone's top bar already has the artist's name. */
+:global([data-phone]) .artist {
+  padding: 0 var(--phone-pad) var(--space-3);
+}
+:global([data-phone]) .artist header {
+  flex-direction: row;
+  justify-content: space-between;
+}
+:global([data-phone]) .artist h1 {
+  display: none;
+}
+:global([data-phone]) .cards {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+:global([data-phone]) .findField {
+  flex: 1 1 100%;
+}

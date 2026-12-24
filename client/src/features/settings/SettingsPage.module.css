@@ -134,14 +134,12 @@
   flex-direction: column;
   gap: 4px;
 }
-@media (max-width: 760px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-  .nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
+:global([data-phone]) .layout {
+  grid-template-columns: 1fr;
+}
+:global([data-phone]) .nav {
+  flex-direction: row;
+  flex-wrap: wrap;
 }
 .main {
   display: flex;
@@ -391,4 +389,26 @@
   background: color-mix(in srgb, var(--warn) 10%, transparent);
   color: var(--warn);
   font-size: var(--text-sm);
+}
+/* A control too wide to sit beside its text goes under it. */
+:global([data-phone]) .row {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+:global([data-phone]) .row > .rowText {
+  flex: 1 1 140px;
+  min-width: 140px;
+}
+:global([data-phone]) .row > .rowControl {
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+:global([data-phone]) .row > .serverControl {
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+:global([data-phone]) .rowControl select {
+  max-width: 100%;
 }

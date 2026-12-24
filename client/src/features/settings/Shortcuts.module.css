@@ -10,6 +10,7 @@
 }
 .find {
   flex: 1;
+  min-width: 0;
 }
 .note {
   margin: 0;
@@ -156,9 +157,7 @@
   flex: none;
   gap: var(--space-2);
 }
-@media (max-width: 760px) {
-  .confirm {
-    flex-direction: column;
-    align-items: stretch;
-  }
+:global([data-phone]) .confirm {
+  flex-direction: column;
+  align-items: stretch;
 }

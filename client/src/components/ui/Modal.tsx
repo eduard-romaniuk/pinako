@@ -1,4 +1,6 @@
 import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { useBackCloses } from '@/lib/backCloses';
+import { useIsPhone } from '@/lib/device';
 import s from './Modal.module.css';
 
 /**
@@ -26,6 +28,7 @@ export function Modal({
   onSubmit?: () => void;
   children: ReactNode;
 }) {
+  useBackCloses(useIsPhone() && !locked, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || locked) return;

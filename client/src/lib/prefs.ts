@@ -17,6 +17,8 @@ export const usePrefLayout = () => useAccountPref<LayoutKind>('pref.layout', 'ma
 export const usePrefListColumns = () => useAccountPref<ColumnId[]>('pref.listColumns', DEFAULT_COLUMNS, Array.isArray);
 /** Device. Tile size (Ctrl + wheel, slider). */
 export const usePrefSize = () => useDevicePref<number>('pref.size', 220);
+/** Device. The phone layout's tile size, as columns held upright. */
+export const usePrefPhoneColumns = () => useDevicePref<number>('pref.phoneColumns', 2);
 /** Account. */
 export const usePrefGroupGeneral = () => useAccountPref<boolean>('pref.groupGeneral', true);
 /** Account. Folder views also show the items in their subfolders. */

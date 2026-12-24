@@ -30,6 +30,13 @@ const ratio = (s: Sized) => (s.width > 0 && s.height > 0 ? s.width / s.height : 
 /** The space between tiles (Darkroom: tight, borderless tiles). */
 export const TILE_GAP = 4;
 
+/** The phone's tile size is a number of columns, held upright. */
+export const PHONE_COLS_MIN = 1;
+export const PHONE_COLS_MAX = 4;
+
+/** Columns on the phone layout: the chosen number upright, half as many again sideways (2 and 3 by default). */
+export const phoneColumns = (upright: number, landscape: boolean) => (landscape ? Math.round(upright * 1.5) : upright);
+
 export function columnsFor(width: number, size: number, gap: number): number {
   return Math.max(1, Math.floor((width + gap) / (size + gap)));
 }
@@ -50,8 +57,7 @@ export function stepSize(kind: LayoutKind, width: number, size: number, dir: 1 |
 }
 
 /** Square cells, as many columns of at least `size` px as fit. */
-export function gridLayout(items: Sized[], width: number, size: number, gap: number): Layout {
-  const cols = columnsFor(width, size, gap);
+export function gridLayout(items: Sized[], width: number, size: number, gap: number, cols = columnsFor(width, size, gap)): Layout {
   const cell = (width - gap * (cols - 1)) / cols;
   const boxes = items.map((_, i) => ({
     x: (i % cols) * (cell + gap),
@@ -67,8 +73,7 @@ export function gridLayout(items: Sized[], width: number, size: number, gap: num
  * Equal-width columns; each item goes to the shortest column so the reading
  * order stays roughly left to right, top to bottom.
  */
-export function masonryLayout(items: Sized[], width: number, size: number, gap: number): Layout {
-  const cols = columnsFor(width, size, gap);
+export function masonryLayout(items: Sized[], width: number, size: number, gap: number, cols = columnsFor(width, size, gap)): Layout {
   const colW = (width - gap * (cols - 1)) / cols;
   const heights = new Array<number>(cols).fill(0);
   const boxes = items.map((it) => {
@@ -84,9 +89,10 @@ export function masonryLayout(items: Sized[], width: number, size: number, gap: 
 
 /**
  * Justified rows of equal height around `size` px; each row is scaled to
- * fill the width exactly. The last row keeps the target height.
+ * fill the width exactly. The last row keeps the target height. With
+ * `perRow` each row holds that many items instead, whatever its height.
  */
-export function rowsLayout(items: Sized[], width: number, size: number, gap: number): Layout {
+export function rowsLayout(items: Sized[], width: number, size: number, gap: number, perRow?: number): Layout {
   const boxes: Box[] = [];
   let y = 0;
   let row: number[] = [];
@@ -109,7 +115,7 @@ export function rowsLayout(items: Sized[], width: number, size: number, gap: num
   items.forEach((it, i) => {
     row.push(i);
     sum += ratio(it);
-    if ((width - gap * (row.length - 1)) / sum <= size) flush(false);
+    if (perRow ? row.length === perRow : (width - gap * (row.length - 1)) / sum <= size) flush(false);
   });
   flush(true);
   return { boxes, height: Math.max(0, y - gap) };
@@ -126,10 +132,12 @@ export function listLayout(items: Sized[], width: number): Layout {
 
 export type LayoutKind = 'grid' | 'rows' | 'masonry' | 'list';
 
-export function layout(kind: LayoutKind, items: Sized[], width: number, size: number, gap = 8): Layout {
+/** `cols` fixes the number of tiles across, in place of the one that follows from `size`. */
+export function layout(kind: LayoutKind, items: Sized[], width: number, size: number, gap = 8, cols?: number): Layout {
   if (width <= 0) return { boxes: [], height: 0 };
-  if (kind === 'grid') return gridLayout(items, width, size, gap);
-  if (kind === 'rows') return rowsLayout(items, width, size, gap);
+  if (cols) size = (width - gap * (cols - 1)) / cols;
+  if (kind === 'grid') return gridLayout(items, width, size, gap, cols);
+  if (kind === 'rows') return rowsLayout(items, width, size, gap, cols);
   if (kind === 'list') return listLayout(items, width);
-  return masonryLayout(items, width, size, gap);
+  return masonryLayout(items, width, size, gap, cols);
 }

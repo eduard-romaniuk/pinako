@@ -411,3 +411,11 @@
   letter-spacing: 0.04em;
   color: var(--text-2);
 }
+/* A long folder name must not widen the page. */
+:global([data-phone]) .option {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+:global([data-phone]) .option select {
+  max-width: 100%;
+}

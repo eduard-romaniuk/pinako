@@ -13,7 +13,8 @@ import { invalidateLibrary } from '@/features/items/bulk';
 import { useAccountPref } from '@/lib/accountPrefs';
 import { useDevicePref } from '@/lib/devicePref';
 import { panelsHidden, setPanelsHidden, usePanelsHidden } from '@/lib/panels';
-import { PHONE, useWindowWidth } from '@/lib/shellLayout';
+import { useIsPhone } from '@/lib/device';
+import { MenuButton } from '@/components/ui/PhoneBar';
 import { Lightbox } from '@/features/items/Lightbox';
 import { filesFromDrop, hasFiles } from '@/features/upload/store';
 import { ADD_PANEL, AddItemsPanel } from './AddItemsPanel';
@@ -152,7 +153,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
   const [exportFrame, setExportFrame] = useState<string | null>(null);
   const [layers, setLayers] = useState(false);
   // Add items and Layers sit beside the board and push it; on a phone-sized window they open over it.
-  const docked = useWindowWidth() >= PHONE;
+  const docked = !useIsPhone();
   const [drawerWidth, setDrawerWidth] = useDevicePref<number>('pref.boardAddWidth', ADD_PANEL.initial);
   // Tab hides them with the other panels and brings them back as they were.
   const hiddenByTab = usePanelsHidden();
@@ -630,6 +631,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
   return (
     <div className={s.editor}>
       <header className={s.top}>
+        <MenuButton />
         <Link to="/boards" className={s.crumb}>
           Boards
         </Link>

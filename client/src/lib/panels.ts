@@ -1,3 +1,4 @@
+import { isPhone, onPhoneChange } from "@/lib/device";
 import { matches, type KeyLike } from "@/lib/shortcuts";
 import { useSyncExternalStore } from "react";
 
@@ -25,12 +26,17 @@ export function setPanelsHidden(v: boolean) {
   listeners.forEach((l) => l());
 }
 
-export const panelsHidden = () => hidden;
+/** Never on the phone layout, where the panels open over the page instead. */
+export const panelsHidden = () => hidden && !isPhone();
 export const togglePanels = () => setPanelsHidden(!hidden);
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
-  return () => listeners.delete(l);
+  const off = onPhoneChange(l);
+  return () => {
+    listeners.delete(l);
+    off();
+  };
 };
 
 export const usePanelsHidden = () =>

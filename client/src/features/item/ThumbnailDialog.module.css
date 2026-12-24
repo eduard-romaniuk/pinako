@@ -61,7 +61,7 @@
 .image {
   display: block;
   max-width: 100%;
-  max-height: calc(min(640px, 100vh - 32px) - 160px);
+  max-height: calc(min(640px, 100dvh - 32px) - 160px);
   object-fit: contain;
   background: var(--transparent-bg);
 }

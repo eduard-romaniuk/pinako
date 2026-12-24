@@ -59,17 +59,15 @@
 .main {
   min-width: 0;
 }
-@media (max-width: 760px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-  .nav {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding: var(--page-pad-top) var(--space-5) 0;
-  }
-  .navLabel {
-    display: none;
-  }
+:global([data-phone]) .layout {
+  display: block;
+}
+:global([data-phone]) .nav {
+  position: static;
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 0 var(--phone-pad) var(--space-4);
+}
+:global([data-phone]) .navLabel {
+  display: none;
 }

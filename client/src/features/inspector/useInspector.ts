@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePanelsHidden } from '@/lib/panels';
 import { usePrefInspector } from '@/lib/prefs';
-import { INSPECTOR, clampWidth, inspectorDocks, useInspectorWidth, useSidebarSpace, useWindowWidth } from '@/lib/shellLayout';
+import { INSPECTOR, clampWidth, useInspectorWidth, usePanelDocks } from '@/lib/shellLayout';
 
 /**
  * Whether the inspector shows, and how: docked beside the page while the
@@ -14,7 +14,7 @@ export function useInspector() {
   const [pref, setPref] = usePrefInspector();
   const [width, setWidth] = useInspectorWidth();
   const w = clampWidth(width, INSPECTOR);
-  const docked = inspectorDocks(useWindowWidth(), useSidebarSpace(), w);
+  const docked = usePanelDocks(w);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const panelsHidden = usePanelsHidden();
   useEffect(() => setOverlayOpen(false), [docked]);
