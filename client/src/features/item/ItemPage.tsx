@@ -266,10 +266,12 @@ export function ItemPage() {
                 src={mediaUrl(item.data.previewUrl)}
                 width={item.data.canvasWidth}
                 height={item.data.canvasHeight}
-                // There is no moving around a larger image by touch yet, so a phone shows all of it.
+                // The fit modes are for larger screens: a phone starts with all of it.
                 fit={phone ? 'full' : fit}
                 wheel={wheel}
                 onNavigate={(dir) => go(dir > 0 ? nav.next : nav.prev)}
+                canPrev={nav.prev !== null}
+                canNext={nav.next !== null}
                 onScaleChange={onScaleChange}
                 alt={`Item ${id}`}
                 onDragOut={(e) => {

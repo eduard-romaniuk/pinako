@@ -1,8 +1,13 @@
 import { forwardRef, type ReactNode, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { cx } from '@/components/ui';
 import { imageStyle, isQuarterTurn, IDENTITY, type ViewTransform } from '@/features/viewer-tools/viewTransform';
+import { useIsPhone, useIsTouch } from '@/lib/device';
+import { byFinger } from '@/lib/longPress';
 import { OverviewMap } from './OverviewMap';
-import { anchorScroll, centreScroll, clampZoom, fitScale, stepZoom, wheelFactor, wheelPixels, type FitMode, type WheelMode } from './zoom';
+import type { View } from './touchView';
+import { useTouchView } from './useTouchView';
+import { anchorScroll, centreScroll, clampZoom, fitScale, stepZoom, wheelFactor, wheelPixels, ZOOM_MAX, type FitMode, type WheelMode } from './zoom';
 import s from './Viewer.module.css';
 
 export interface ViewerHandle {
@@ -28,6 +33,7 @@ const NAV_EVERY = 250;
  * where you are. `transform` (grayscale, flips, rotation) only changes how
  * the image is shown; a quarter turn swaps its width and height. When the
  * image fits the box, dragging it drags the file out into other apps.
+ * On touch screens fingers do it all: see useTouchView.
  * Zoom resets when `src` changes.
  */
 export const Viewer = forwardRef<
@@ -40,8 +46,11 @@ export const Viewer = forwardRef<
     alt: string;
     transform?: ViewTransform;
     wheel: WheelMode;
-    /** The wheel asks for the previous (-1) or next (1) item. */
+    /** The wheel or a swipe asks for the previous (-1) or next (1) item. */
     onNavigate?: (dir: 1 | -1) => void;
+    /** Whether there is one, so a swipe at the end of the list springs back. */
+    canPrev?: boolean;
+    canNext?: boolean;
     /** The scale shown, and whether it is a zoom rather than the fit mode. */
     onScaleChange?: (scale: number, zoomed: boolean) => void;
     /** Dragging the image (when it fits, so dragging doesn't pan) drags it out. */
@@ -52,9 +61,12 @@ export const Viewer = forwardRef<
     /** Drawn over the view, not the image (hints). */
     hud?: ReactNode;
   }
->(function Viewer({ src, width, height, fit, alt, transform = IDENTITY, wheel, onNavigate, onScaleChange, onDragOut, onContextMenu, overlay, hud }, ref) {
+>(function Viewer({ src, width, height, fit, alt, transform = IDENTITY, wheel, onNavigate, canPrev = false, canNext = false, onScaleChange, onDragOut, onContextMenu, overlay, hud }, ref) {
   const frame = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const touch = useIsTouch();
+  const phone = useIsPhone();
   const [isFull, setIsFull] = useState(false);
   const [panning, setPanning] = useState(false);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -69,7 +81,8 @@ export const Viewer = forwardRef<
   // The image's size as shown, after a quarter turn.
   const dw = turned ? height : width;
   const dh = turned ? width : height;
-  const scale = zoom ?? fitScale(isFull ? 'full' : fit, dw, dh, box.w, box.h);
+  const fitted = fitScale(isFull ? 'full' : fit, dw, dh, box.w, box.h);
+  const scale = zoom ?? fitted;
   const iw = dw * scale;
   const ih = dh * scale;
   const canPan = iw > box.w + 1 || ih > box.h + 1;
@@ -95,14 +108,70 @@ export const Viewer = forwardRef<
     onScaleChange?.(scale, zoom !== null);
   }, [scale, zoom, onScaleChange]);
 
+  // Fingers move the stage; when they lift, the view they left is laid out:
+  // the zoom as the image's size, the place as the scroll position.
+  const [live, setLive] = useState<View | null>(null);
+  const landing = useRef<View | null>(null);
+  const land = () => {
+    const v = landing.current;
+    const el = scroller.current;
+    if (!v || !el) return;
+    landing.current = null;
+    el.scrollTo(Math.max(0, -v.x), Math.max(0, -v.y));
+    setScroll({ left: el.scrollLeft, top: el.scrollTop });
+    setLive(null);
+  };
+  const fingers = useTouchView({
+    enabled: touch,
+    box: scroller,
+    stage,
+    view: () => {
+      const el = scroller.current;
+      return {
+        scale,
+        x: iw > box.w ? -(el?.scrollLeft ?? 0) : (box.w - iw) / 2,
+        y: ih > box.h ? -(el?.scrollTop ?? 0) : (box.h - ih) / 2,
+      };
+    },
+    frame: { w: dw, h: dh, boxW: box.w, boxH: box.h },
+    fit: fitted,
+    // Out to the whole image, whatever the fit mode.
+    limits: { min: Math.min(fitted, fitScale('full', dw, dh, box.w, box.h)), max: ZOOM_MAX },
+    canPrev,
+    canNext,
+    onLift: () => scroller.current?.scrollTo(0, 0),
+    // Only the map follows along.
+    onLive: canPan && !phone ? setLive : undefined,
+    commit: (v) => {
+      landing.current = v;
+      flushSync(() => setZoom(Math.abs(v.scale / fitted - 1) < 0.005 ? null : v.scale));
+      // The same size as before lays nothing out again.
+      land();
+    },
+    onNavigate,
+  });
+
   // A new image, fit mode or fullscreen starts at the top left.
+  const shownSrc = useRef(src);
   useLayoutEffect(() => {
     scroller.current?.scrollTo(0, 0);
+    setLive(null);
+    if (shownSrc.current === src) fingers.reset();
+    else fingers.changed();
+    shownSrc.current = src;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, fit, isFull]);
+  // The window turned or changed size.
+  useLayoutEffect(() => {
+    fingers.reset();
+    setLive(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [box.w, box.h]);
 
   // Keep the point under the cursor (or the centre) in place while zooming.
   const pending = useRef<{ ax: number; ay: number; w: number; h: number; left: number; top: number } | null>(null);
   useLayoutEffect(() => {
+    land();
     const p = pending.current;
     const el = scroller.current;
     if (!p || !el) return;
@@ -114,6 +183,7 @@ export const Viewer = forwardRef<
   const zoomAt = (next: number, ax = box.w / 2, ay = box.h / 2) => {
     const el = scroller.current;
     next = clampZoom(next);
+    fingers.stop();
     if (!el || next === scale) return;
     pending.current = { ax, ay, w: iw, h: ih, left: el.scrollLeft, top: el.scrollTop };
     setZoom(next);
@@ -127,6 +197,7 @@ export const Viewer = forwardRef<
     zoomTo: (z) => zoomAt(z),
     zoomStep: (dir) => zoomAt(stepZoom(scale, dir)),
     fit: () => {
+      fingers.stop();
       setZoom(null);
       scroller.current?.scrollTo(0, 0);
     },
@@ -195,43 +266,61 @@ export const Viewer = forwardRef<
 
   const style = imageStyle(transform);
   return (
-    <div ref={frame} className={cx(s.frame, isFull && s.full)} onDoubleClick={() => isFull && document.exitFullscreen()}>
+    <div ref={frame} className={cx(s.frame, isFull && s.full)} onDoubleClick={() => isFull && !byFinger() && document.exitFullscreen()}>
       <div
         ref={scroller}
         className={cx(s.scroller, canPan && s.pannable, panning && s.panning)}
-        onScroll={(e) => setScroll({ left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop })}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endPan}
-        onPointerCancel={endPan}
+        onScroll={(e) => !fingers.moving() && setScroll({ left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop })}
+        onPointerDownCapture={(e) => fingers.onDownCapture(e.nativeEvent)}
+        onPointerDown={(e) => {
+          onPointerDown(e);
+          fingers.onDown(e.nativeEvent);
+        }}
+        onPointerMove={(e) => {
+          onPointerMove(e);
+          fingers.onMove(e.nativeEvent);
+        }}
+        onPointerUp={(e) => {
+          endPan(e);
+          fingers.onUp(e.nativeEvent);
+        }}
+        onPointerCancel={(e) => {
+          endPan(e);
+          fingers.onUp(e.nativeEvent);
+        }}
+        onContextMenuCapture={fingers.onMenu}
         onDragStart={dragOut ? onDragOut : undefined}
         onContextMenu={onContextMenu}
       >
-        <div className={s.stage} style={{ width: Math.max(box.w, iw), height: Math.max(box.h, ih) }}>
+        <div ref={stage} className={s.stage} style={{ width: Math.max(box.w, iw), height: Math.max(box.h, ih) }}>
           {/* The picture box carries the flips and rotation, so the overlay turns with the image. */}
           {turned ? (
             <div className={s.turned} style={{ width: iw, height: ih }}>
               <div className={s.pic} style={{ width: width * scale, height: height * scale, transform: `translate(-50%, -50%) ${style.transform ?? ''}` }}>
-                <img src={src} alt={alt} draggable={dragOut} style={{ filter: style.filter }} />
+                <img key={touch ? src : undefined} src={src} alt={alt} draggable={dragOut} style={{ filter: style.filter }} />
                 {overlay}
               </div>
             </div>
           ) : (
             <div className={s.pic} style={{ width: iw, height: ih, transform: style.transform }}>
-              <img src={src} alt={alt} draggable={dragOut} style={{ filter: style.filter }} />
+              <img key={touch ? src : undefined} src={src} alt={alt} draggable={dragOut} style={{ filter: style.filter }} />
               {overlay}
             </div>
           )}
         </div>
       </div>
       {hud}
-      {canPan && box.w > 0 && (
+      {canPan && !phone && box.w > 0 && (
         <OverviewMap
           src={src}
           width={width}
           height={height}
           transform={transform}
-          view={{ left: scroll.left, top: scroll.top, w: iw, h: ih, boxW: box.w, boxH: box.h }}
+          view={
+            live
+              ? { left: Math.max(0, -live.x), top: Math.max(0, -live.y), w: dw * live.scale, h: dh * live.scale, boxW: box.w, boxH: box.h }
+              : { left: scroll.left, top: scroll.top, w: iw, h: ih, boxW: box.w, boxH: box.h }
+          }
           onMove={(fx, fy) => {
             const el = scroller.current;
             if (!el) return;

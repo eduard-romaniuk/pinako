@@ -3,10 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { IconButton } from '@/components/ui';
 import { Viewer, type ViewerHandle } from '@/features/item/Viewer';
+import { SwipeArea } from '@/features/item/SwipeArea';
 import { percent } from '@/features/item/zoom';
 import { setDragOut } from '@/features/share/share';
 import { useBackCloses } from '@/lib/backCloses';
 import { useIsTouch } from '@/lib/device';
+import { byFinger } from '@/lib/longPress';
 import { mediaUrl, thumbSrc } from '@/lib/media';
 import { usePrefWheel } from '@/lib/prefs';
 import { NoPreview } from './NoPreview';
@@ -31,7 +33,7 @@ export interface LightboxProps {
 
 /**
  * One item at a time over the dimmed list, fit to the window. Arrows walk the
- * list, Space or Esc closes. Zoom, panning and the wheel work as on the item page.
+ * list, Space or Esc closes. Zoom, panning, the wheel and fingers work as on the item page.
  */
 export function Lightbox({ items, startId, total, hasMore, onLoadMore, onClose, onOpen, onContextMenu }: LightboxProps) {
   useShortcutContext('lightbox');
@@ -44,7 +46,7 @@ export function Lightbox({ items, startId, total, hasMore, onLoadMore, onClose, 
   const [wheel] = usePrefWheel();
   const [scale, setScale] = useState({ scale: 1, zoomed: false });
   const onScaleChange = useCallback((value: number, zoomed: boolean) => setScale({ scale: value, zoomed }), []);
-  const [loadedSrc, setLoadedSrc] = useState('');
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
   const src = item?.previewUrl ? mediaUrl(item.previewUrl) : '';
 
   const go = (dir: 1 | -1) => {
@@ -52,17 +54,15 @@ export function Lightbox({ items, startId, total, hasMore, onLoadMore, onClose, 
     if (next !== null) setId(items[next]!.id);
   };
 
-  // The full file loads over the thumbnail.
+  // The full file loads over the thumbnail; the neighbours' files ahead of time.
   useEffect(() => {
-    if (!src) return;
-    const img = new Image();
-    img.onload = () => setLoadedSrc(src);
-    img.src = src;
-  }, [src]);
-
-  // The neighbours' images load ahead of time.
-  useEffect(() => {
-    for (const n of [items[index + 1], items[index - 1]]) if (n?.previewUrl) new Image().src = mediaUrl(n.previewUrl);
+    for (const n of [items[index], items[index + 1], items[index - 1]]) {
+      if (!n?.previewUrl) continue;
+      const url = mediaUrl(n.previewUrl);
+      const img = new Image();
+      img.onload = () => setLoaded((now) => (now.has(url) ? now : new Set(now).add(url)));
+      img.src = url;
+    }
   }, [items, index]);
 
   useEffect(() => {
@@ -123,12 +123,13 @@ export function Lightbox({ items, startId, total, hasMore, onLoadMore, onClose, 
       onClick={(e) => {
         const d = down.current;
         if ((e.target as HTMLElement).closest('img, button')) return;
-        if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+        if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > (byFinger() ? 12 : 4)) return;
         close();
       }}
-      onDoubleClick={(e) => (e.target as HTMLElement).closest('img') && onOpen(item)}
+      // A double tap zooms.
+      onDoubleClick={(e) => !byFinger() && (e.target as HTMLElement).closest('img') && onOpen(item)}
     >
-      {src && loadedSrc !== src && item.thumbnailUrl && <img className={s.thumb} src={thumbSrc(item.thumbnailUrl)} alt="" />}
+      {src && !loaded.has(src) && item.thumbnailUrl && <img className={s.thumb} src={thumbSrc(item.thumbnailUrl)} alt="" />}
       <div className={s.stage}>
         {src ? (
           <Viewer
@@ -140,6 +141,8 @@ export function Lightbox({ items, startId, total, hasMore, onLoadMore, onClose, 
             wheel={wheel}
             alt={`Item ${item.id}`}
             onNavigate={go}
+            canPrev={index > 0}
+            canNext={index < items.length - 1}
             onScaleChange={onScaleChange}
             onDragOut={(e) => {
               setDragOut(e.dataTransfer, item);
@@ -148,7 +151,9 @@ export function Lightbox({ items, startId, total, hasMore, onLoadMore, onClose, 
             onContextMenu={(e) => onContextMenu(e, item)}
           />
         ) : (
-          <NoPreview mimeType={item.mimeType} full />
+          <SwipeArea key={item.id} canPrev={index > 0} canNext={index < items.length - 1} onNavigate={go}>
+            <NoPreview mimeType={item.mimeType} full />
+          </SwipeArea>
         )}
       </div>
       <IconButton label="Close (Space)" className={s.close} onClick={close}>

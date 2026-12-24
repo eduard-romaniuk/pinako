@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, cx } from '@/components/ui';
+import { byFinger } from '@/lib/longPress';
 import { transformCss, type ViewTransform } from '@/features/viewer-tools/viewTransform';
 import { HANDLES, MIN_PX, moveRect, NOTE_MAX, pointIn, polygonRect, rectFromPoints, rectPolygon, rectStyle, resizeRect, type Handle, type Rect } from './rect';
 import type { NotesCtl } from './useNotes';
@@ -174,11 +175,24 @@ export function NotesLayer({ ctl, transform, onReveal }: { ctl: NotesCtl; transf
     return () => window.removeEventListener('pointerdown', onDown, true);
   });
 
+  // A second finger means a pinch: the first one wasn't moving or drawing a note after all.
+  useEffect(() => {
+    if (!busy) return;
+    const onDown = (e: PointerEvent) => {
+      if (e.isPrimary) return;
+      gesture.current = null;
+      setLive(null);
+      setBusy(false);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, [busy]);
+
   const minW = (g: Gesture) => MIN_PX / g.box.width;
   const minH = (g: Gesture) => MIN_PX / g.box.height;
 
   const begin = (e: React.PointerEvent, g: Gesture) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !e.isPrimary) return;
     e.stopPropagation();
     e.preventDefault();
     gesture.current = g;
@@ -229,6 +243,8 @@ export function NotesLayer({ ctl, transform, onReveal }: { ctl: NotesCtl; transf
 
   const startEdit = (e: React.PointerEvent, index: number, handle?: Handle) => {
     if (!editable || ctl.drawing || draft) return;
+    // A finger on a note may be there to move the image: a tap selects the note, and only then does a finger move it.
+    if (byFinger() && index !== active) return;
     const box = layer.current!.getBoundingClientRect();
     const p = pointIn(box, e.clientX, e.clientY);
     ctl.select(index);
@@ -287,9 +303,10 @@ export function NotesLayer({ ctl, transform, onReveal }: { ctl: NotesCtl; transf
               onPointerUp={onUp}
               onPointerCancel={onUp}
               onClick={(e) => {
-                if (editable) return;
+                const finger = byFinger();
+                if (editable && (!finger || i === active)) return;
                 const c = click.current;
-                if (c && Math.hypot(e.clientX - c.x, e.clientY - c.y) > 4) return;
+                if (c && Math.hypot(e.clientX - c.x, e.clientY - c.y) > (finger ? 12 : 4)) return;
                 ctl.select(i === active ? null : i);
               }}
             >

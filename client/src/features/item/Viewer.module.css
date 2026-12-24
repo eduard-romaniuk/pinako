@@ -13,6 +13,10 @@
   overflow: hidden;
   overscroll-behavior: contain;
 }
+/* Fingers belong to the image (useTouchView.ts): the browser neither scrolls nor zooms the page. */
+:global([data-touch]) .scroller {
+  touch-action: none;
+}
 .stage {
   display: grid;
   place-items: center;
@@ -79,4 +83,21 @@
   border-radius: 3px;
   box-shadow: 0 0 0 999px #0007;
   pointer-events: none;
+}
+
+/* An item with nothing to show, which swipes all the same. */
+.swipe {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.swipeStage {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+:global([data-touch]) .swipe {
+  touch-action: none;
 }
