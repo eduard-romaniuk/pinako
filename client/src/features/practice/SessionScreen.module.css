@@ -362,3 +362,48 @@
   color: var(--text);
   white-space: nowrap;
 }
+
+/* A phone held upright: the image on top, the timer and tools under it. */
+@media (orientation: portrait) {
+  :global([data-phone]) .root {
+    flex-direction: column;
+  }
+  :global([data-phone]) .stage {
+    min-height: 0;
+    padding: 12px 8px 8px;
+  }
+  :global([data-phone]) .rail {
+    width: auto;
+    height: 42dvh;
+    box-sizing: border-box;
+    gap: var(--space-3);
+    padding: 14px 16px 16px;
+  }
+  :global([data-phone]) .rail .hide svg {
+    rotate: 90deg;
+  }
+  /* rail hidden: the title and timer above the image, the buttons under it */
+  :global([data-phone]) .stageWide {
+    padding: 108px 8px 96px;
+  }
+}
+/* Sideways the tools stay on the right, with less room around the image. */
+@media (orientation: landscape) {
+  :global([data-phone]) .stage {
+    padding: 12px;
+  }
+  :global([data-phone]) .rail {
+    width: 260px;
+  }
+  :global([data-phone]) .stageWide {
+    padding: 12px 176px 84px;
+  }
+}
+:global([data-phone]) .transport {
+  bottom: 16px;
+}
+:global([data-phone]) .confirm {
+  width: auto;
+  max-width: 340px;
+  margin: var(--space-4);
+}

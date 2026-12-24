@@ -64,7 +64,7 @@ export function AnnotateRail({
       title="Annotate"
       actions={
         <label className={s.railHead} title={available ? withKey('Draw over the image; the timer pauses', 'practice.annotate') : 'Nothing to annotate here'}>
-          <kbd className={t.headKey}>A</kbd>
+          <kbd className={cx(t.headKey, 'key-hint')}>A</kbd>
           <Switch checked={a.open} disabled={!available} onChange={onToggle} aria-label={withKey('Annotate', 'practice.annotate')} />
         </label>
       }
@@ -95,7 +95,7 @@ export function AnnotateRail({
                   >
                     <Icon size={18} aria-hidden />
                     <span>{label}</span>
-                    {key && <kbd className={t.toolKey}>{key}</kbd>}
+                    {key && <kbd className={cx(t.toolKey, 'key-hint')}>{key}</kbd>}
                   </button>
                 </Fragment>
               );
