@@ -34,7 +34,7 @@ export function PaletteStrip({ item }: { item: Item }) {
       const text = formatColor(color, format);
       return {
         label: `Copy ${text}`,
-        shortcut: format,
+        aside: format,
         separator: i === 0,
         onSelect: () => {
           copyText(text).then(

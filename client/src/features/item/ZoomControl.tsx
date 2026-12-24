@@ -55,11 +55,11 @@ export function ZoomControl({
             <Menu label="Zoom presets">
               <MenuItem onClick={pick(onFit)} className={cx(!zoomed && s.on)}>
                 <span className={s.label}>Zoom to fit</span>
-                <span className={s.key}>Ctrl + 0</span>
+                <span className={cx(s.key, 'key-hint')}>Ctrl + 0</span>
               </MenuItem>
               <MenuItem onClick={pick(() => onZoom(1))}>
                 <span className={s.label}>Actual size (100%)</span>
-                <span className={s.key}>Ctrl + 1</span>
+                <span className={cx(s.key, 'key-hint')}>Ctrl + 1</span>
               </MenuItem>
               <MenuSeparator />
               {ZOOM_PRESETS.map((p) => (

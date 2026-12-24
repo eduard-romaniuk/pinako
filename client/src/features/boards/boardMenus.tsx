@@ -76,7 +76,7 @@ function paletteMenu(ctx: BoardMenuContext, el: BoardElement, band: number | nul
   if (band !== null && c) {
     COLOR_FORMATS.forEach((format) => {
       const text = formatColor(c, format);
-      list.push({ label: `Copy ${text}`, shortcut: format, onSelect: () => copy(text) });
+      list.push({ label: `Copy ${text}`, aside: format, onSelect: () => copy(text) });
     });
     list.push({ label: 'Find items with this colour', icon: <Search size={15} aria-hidden />, separator: true, onSelect: () => nav(`/?${new URLSearchParams({ q: colorToken(c) })}`) });
     if (editable)

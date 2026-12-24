@@ -117,7 +117,7 @@ export function UploadPage() {
       >
         <Upload size={queue.length > 0 ? 20 : 32} strokeWidth={1.6} aria-hidden className={s.dropIcon} />
         <div className={s.dropTitle}>{queue.length > 0 ? 'Drop more images, a folder or a link' : 'Drop images, a folder or a link here'}</div>
-        {queue.length === 0 && <div className={s.dropSub}>You can also drop files anywhere in Pinako, or paste an image with Ctrl+V.</div>}
+        {queue.length === 0 && <div className={cx(s.dropSub, 'key-hint')}>You can also drop files anywhere in Pinako, or paste an image with Ctrl+V.</div>}
         <div className={s.pick}>
           <Button onClick={() => fileInput.current?.click()}>Choose files</Button>
           <Button onClick={() => folderInput.current?.click()}>Choose folder</Button>

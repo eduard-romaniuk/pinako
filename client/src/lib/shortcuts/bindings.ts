@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { readAccountPref, subscribeAccountPrefs, writeAccountPref } from '@/lib/accountPrefs';
+import { isTouch } from '@/lib/device';
 import { EDITABLE, overlaps, shortcutById, type ShortcutAction, type ShortcutContext } from './actions';
 import {
   browserKey,
@@ -95,8 +96,9 @@ export function shownKeys(a: ShortcutAction): string[][] {
   return [...out, ...a.keys];
 }
 
-/** The key's label for a hint, e.g. "Shift + R", or '' without a key. */
+/** The key's label for a hint, e.g. "Shift + R", or '' without a key and on touch screens, which don't mention keys. */
 export function keyHint(id: string): string {
+  if (isTouch()) return '';
   const bd = bindingOf(id);
   return bd ? bindingKeys(bd).join(' + ') : '';
 }
@@ -133,6 +135,7 @@ export function useKeyHint(id: string): string {
 
 /** The key as a menu shows it ("Ctrl Shift ]"), or undefined without a key. */
 export function menuKey(id: string): string | undefined {
+  if (isTouch()) return undefined;
   const bd = bindingOf(id);
   return bd ? bindingKeys(bd).join(' ') : undefined;
 }

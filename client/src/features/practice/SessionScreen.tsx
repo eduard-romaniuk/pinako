@@ -429,23 +429,26 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
         <div className={cx(s.keys, !hintShown && s.keysFaded)} aria-hidden>
           {annotate.open ? (
             <>
-              {state.paused && phase !== 'compare' ? 'Timer paused while annotating · ' : ''}
-              <Kbd>Ctrl S</Kbd> export PNG · drawings clear on the next pose · <KeyOf id="practice.annotate"> or </KeyOf>
-              <Kbd>Esc</Kbd> annotate off
+              {state.paused && phase !== 'compare' ? 'Timer paused while annotating' : ''}
+              <span className="key-hint">
+                {state.paused && phase !== 'compare' ? ' · ' : ''}
+                <Kbd>Ctrl S</Kbd> export PNG · drawings clear on the next pose · <KeyOf id="practice.annotate"> or </KeyOf>
+                <Kbd>Esc</Kbd> annotate off
+              </span>
             </>
           ) : phase === 'compare' ? (
-            <>
+            <span className="key-hint">
               <Kbd>Space</Kbd> or <Kbd>→</Kbd> next pose · <Kbd>←</Kbd> previous · <KeyOf id="practice.rail"> {railHidden ? 'shows tools' : 'hide tools'} · </KeyOf>
               <Kbd>Esc</Kbd> stop
-            </>
+            </span>
           ) : (
-            <>
+            <span className="key-hint">
               <Kbd>Space</Kbd> pause · <Kbd>← →</Kbd> previous / next ·{' '}
               {canPeek && <KeyOf id="practice.peek"> hold to peek · </KeyOf>}
               <KeyOf id="practice.fullscreen"> full screen · </KeyOf>
               <KeyOf id="practice.rail"> {railHidden ? 'shows tools' : 'hide tools'} · </KeyOf>
               <Kbd>Esc</Kbd> stop
-            </>
+            </span>
           )}
         </div>
       </div>
