@@ -1,7 +1,7 @@
 .sidebar {
   width: var(--sidebar-w);
   flex: none;
-  height: 100vh;
+  height: 100dvh;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -249,16 +249,75 @@
   background: var(--hover);
 }
 
-@media (max-width: 760px) {
-  .sidebar {
-    width: 100%;
-    height: auto;
-    position: static;
-    max-height: none;
-  }
-  .scroll {
-    flex: none;
-    overflow: visible;
+/* The phone layout: the sidebar is a drawer over the dimmed page. */
+.dim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--overlay);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s, visibility 0s 0.18s;
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 71;
+  width: min(304px, 100vw - 56px);
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition: transform 0.18s ease-out, visibility 0s 0.18s;
+}
+.drawerOpen {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+.drawer .sidebar {
+  position: static;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow-pop);
+}
+.drawer .scroll {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+.drawer .item,
+.drawer .user {
+  min-height: 44px;
+  gap: 12px;
+  font-size: 15px;
+}
+.drawer .folderLink {
+  gap: 8px;
+}
+.drawer .brandRow {
+  height: 44px;
+}
+.drawer .chev,
+.drawer .chevSpace {
+  width: 32px;
+  height: 44px;
+  margin-left: -4px;
+}
+.drawer .addButton,
+.drawer .signOut {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dim,
+  .drawer {
+    transition: none;
   }
 }
 .dropOver,
@@ -386,7 +445,7 @@
 .rail {
   width: 52px;
   flex: none;
-  height: 100vh;
+  height: 100dvh;
   position: sticky;
   top: 0;
   z-index: 20;

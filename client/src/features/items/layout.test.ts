@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnsFor, gridLayout, LIST_ROW, listLayout, masonryLayout, rowsLayout, SIZE_MAX, SIZE_MIN, stepSize } from './layout';
+import { columnsFor, gridLayout, LIST_ROW, listLayout, layout, masonryLayout, phoneColumns, rowsLayout, SIZE_MAX, SIZE_MIN, stepSize } from './layout';
 import { mediaUrl } from '@/lib/media';
 
 const sq = { width: 100, height: 100 };
@@ -69,5 +69,21 @@ describe('listLayout', () => {
       { x: 0, y: LIST_ROW, w: 800, h: LIST_ROW },
     ]);
     expect(l.height).toBe(2 * LIST_ROW);
+  });
+});
+
+describe('phone layout', () => {
+  const items = Array.from({ length: 7 }, (_, i) => ({ width: i % 2 ? 2000 : 700, height: 1000 }));
+  it('shows 2 columns upright and 3 sideways by default', () => {
+    expect(phoneColumns(2, false)).toBe(2);
+    expect(phoneColumns(2, true)).toBe(3);
+    expect([1, 3, 4].map((n) => phoneColumns(n, true))).toEqual([2, 5, 6]);
+  });
+  it('puts that many tiles across in every tile layout, filling the width', () => {
+    for (const kind of ['grid', 'rows', 'masonry'] as const) {
+      const { boxes } = layout(kind, items, 382, 220, 4, 2);
+      expect(boxes.filter((b) => b.y === 0), kind).toHaveLength(2);
+      expect(boxes[1]!.x + boxes[1]!.w, kind).toBeCloseTo(382);
+    }
   });
 });

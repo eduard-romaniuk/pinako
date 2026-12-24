@@ -1,7 +1,7 @@
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  height: 100vh;
+  height: 100dvh;
   min-width: 0;
 }
 .pageFull {
@@ -265,18 +265,16 @@ input.nameGenerated {
   gap: 6px;
 }
 
-@media (max-width: 760px) {
-  .page {
-    grid-template-columns: 1fr;
-    height: auto;
-  }
-  /* no item: the message stays centred in the window */
-  .page:has(.center) {
-    height: 100vh;
-  }
-  .details {
-    border-top: 1px solid var(--border-soft);
-  }
+:global([data-phone]) .page {
+  grid-template-columns: 1fr;
+  height: auto;
+}
+/* no item: the message stays centred in the window */
+:global([data-phone]) .page:has(.center) {
+  height: 100dvh;
+}
+:global([data-phone]) .details {
+  border-top: 1px solid var(--border-soft);
 }
 .iconLink {
   display: inline-flex;
@@ -324,4 +322,45 @@ input.nameGenerated {
   padding: 0 8px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+.backTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* On a phone the bar takes two rows: where you are, then the view tools. */
+:global([data-phone]) .head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  padding: 6px;
+}
+:global([data-phone]) .head > .back {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  min-height: 44px;
+}
+:global([data-phone]) .head > .title {
+  flex: 1 1 0;
+}
+:global([data-phone]) .head > .spacer {
+  flex: 1 0 100%;
+}
+:global([data-phone]) .fitInline {
+  display: none;
+}
+/* The image gets most of the screen, and the details start in view under it. */
+:global([data-phone]) .main {
+  flex: none;
+  height: 62dvh;
+  padding: 0;
+}
+/* sideways one row is enough */
+@media (orientation: landscape) {
+  :global([data-phone]) .head > .spacer {
+    flex: 1 0 0;
+  }
 }

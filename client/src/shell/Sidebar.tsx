@@ -19,11 +19,12 @@ import {
   Upload,
   UserRound,
   Wrench,
+  X,
 } from 'lucide-react';
 import { useTools } from '@/features/tools/useTools';
 import { useUpdateAvailable } from '@/features/updates/api';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { signOut } from '@/api/auth';
 import { post } from '@/api/client';
 import { qk, useCan, useFolders, useMe, useItemCount } from '@/api/queries';
@@ -44,7 +45,12 @@ import { BOARD_TYPE, useBoardDrop } from '@/features/boards/folderDrop';
 import { bulk, invalidateLibrary } from '@/features/items/bulk';
 import { moveToTrash } from '@/features/items/trash';
 import { useDevicePref } from '@/lib/devicePref';
-import { PHONE, SIDEBAR, clampWidth, useSidebarOpen, useSidebarWidth, useWindowWidth } from '@/lib/shellLayout';
+import { useBackCloses } from '@/lib/backCloses';
+import { useIsPhone } from '@/lib/device';
+import { setDrawerOpen, useDrawerOpen } from '@/lib/drawer';
+import { useScrollLock } from '@/lib/scrollLock';
+import { SIDEBAR, clampWidth, useSidebarOpen, useSidebarWidth } from '@/lib/shellLayout';
+import { BarButton } from '@/components/ui/PhoneBar';
 import { ResizeHandle } from '@/components/ui/ResizeHandle';
 import { keyHint, withKey } from '@/lib/shortcuts';
 import { buildTree, subtreeIds, visibleNodes } from './folderTree';
@@ -305,10 +311,58 @@ function Avatar({ url, name, className }: { url: string | undefined; name: strin
   );
 }
 
+const closeDrawer = () => setDrawerOpen(false);
+
+/** The sidebar on the phone layout: slides in from the left over the dimmed page, opened by the top bar's menu button. */
+function Drawer({ children }: { children: ReactNode }) {
+  const open = useDrawerOpen();
+  const box = useRef<HTMLDivElement>(null);
+  const { key } = useLocation();
+  useBackCloses(open, closeDrawer);
+  useScrollLock(open);
+  // Going anywhere closes it, and so does the window growing out of the phone layout.
+  useEffect(() => closeDrawer, [key]);
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      // A menu or dialog opened from the drawer closes first.
+      if (e.key !== 'Escape' || document.querySelector('[role="dialog"]:not([data-drawer])')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeDrawer();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-menu-button]')?.focus({ preventScroll: true }));
+    };
+  }, [open]);
+  return (
+    <>
+      <div className={cx(s.dim, open && s.drawerOpen)} onClick={closeDrawer} />
+      <div
+        ref={box}
+        data-drawer
+        // Only while open: page keys stand back while there is a dialog.
+        role={open ? 'dialog' : undefined}
+        aria-modal={open || undefined}
+        aria-label="Menu"
+        hidden={false}
+        className={cx(s.drawer, open && s.drawerOpen)}
+        // A row for the page already shown goes nowhere, but still closes the menu.
+        onClick={(e) => (e.target as HTMLElement).closest('a') && closeDrawer()}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
 export function Sidebar() {
   const [open, setOpen] = useSidebarOpen();
   const [width, setWidth] = useSidebarWidth();
-  const phone = useWindowWidth() < PHONE;
+  const phone = useIsPhone();
   const session = useSession();
   const me = useMe().data;
   const can = useCan();
@@ -363,6 +417,8 @@ export function Sidebar() {
   });
   const { move } = menuActions;
   useNewSubfolderRequests((id) => {
+    // its name is typed in the tree
+    if (phone) setDrawerOpen(true);
     expand(id);
     setAddingUnder(id);
   });
@@ -427,6 +483,10 @@ export function Sidebar() {
     can('practice:use') && { to: '/practice', icon: <Timer size={16} aria-hidden />, label: 'Practice' },
   ]);
   const canGoTo = GOTO_TABS.some((t) => can(t.privilege));
+  const goTo = () => {
+    closeDrawer();
+    openGoTo();
+  };
   const leave = async () => {
     await signOut();
     qc.clear();
@@ -480,7 +540,7 @@ export function Sidebar() {
     );
   }
 
-  return (
+  const sidebar = (
     <nav aria-label="Library" className={s.sidebar} style={phone ? undefined : ({ '--sidebar-w': `${clampWidth(width, SIDEBAR)}px` } as React.CSSProperties)}>
       <div className={s.top}>
         <div className={s.brandRow}>
@@ -488,7 +548,11 @@ export function Sidebar() {
             <LogoMark />
             <span className={s.brandName}>Pinako</span>
           </Link>
-          {!phone && (
+          {phone ? (
+            <BarButton label="Close menu" onClick={closeDrawer}>
+              <X size={22} strokeWidth={1.8} aria-hidden />
+            </BarButton>
+          ) : (
             <Tooltip label={withKey('Collapse sidebar', 'anywhere.sidebar')} align="right">
               <IconButton label={withKey('Collapse sidebar', 'anywhere.sidebar')} nativeTitle={false} size="sm" bare onClick={() => setOpen(false)}>
                 <PanelLeftClose size={15} aria-hidden />
@@ -511,7 +575,7 @@ export function Sidebar() {
         )}
         {canGoTo && (
           <div className={cx(s.group, s.workGroup)}>
-            <button type="button" className={cx(s.item, s.goToRow)} onClick={openGoTo} aria-keyshortcuts={keyHint('anywhere.goto').replace(/ \+ /g, '+').replace('Ctrl', 'Control') || undefined}>
+            <button type="button" className={cx(s.item, s.goToRow)} onClick={goTo} aria-keyshortcuts={keyHint('anywhere.goto').replace(/ \+ /g, '+').replace('Ctrl', 'Control') || undefined}>
               <FolderSearch size={16} aria-hidden />
               <span className={s.itemLabel}>Go to folder</span>
               {keyHint('anywhere.goto') && <span className={s.goToKey}>{keyHint('anywhere.goto')}</span>}
@@ -599,6 +663,7 @@ export function Sidebar() {
       {!phone && <ResizeHandle label="Resize sidebar" edge="right" width={clampWidth(width, SIDEBAR)} limits={SIDEBAR} onChange={setWidth} />}
     </nav>
   );
+  return phone ? <Drawer>{sidebar}</Drawer> : sidebar;
 }
 
 /** Drops the entries the user can't see (false). */

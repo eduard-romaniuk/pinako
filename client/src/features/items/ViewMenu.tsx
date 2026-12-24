@@ -1,10 +1,11 @@
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, BrickWall, LayoutDashboard, LayoutGrid, List, PanelsTopLeft } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, BrickWall, EllipsisVertical, LayoutDashboard, LayoutGrid, List, PanelsTopLeft } from 'lucide-react';
 import { IconButton, Segmented, Select, Switch } from '@/components/ui';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { Popover } from '@/components/ui/Popover';
 import { usePrefThumbnails, type ThumbnailMode } from '@/lib/prefs';
 import { KeyOf } from '@/components/ui/KeyOf';
-import { SIZE_MAX, SIZE_MIN, SIZE_STEP, type LayoutKind } from './layout';
+import { BarButton } from '@/components/ui/PhoneBar';
+import { PHONE_COLS_MAX, PHONE_COLS_MIN, SIZE_MAX, SIZE_MIN, SIZE_STEP, type LayoutKind } from './layout';
 import { hasDirection, joinSort, splitSort, type SortDir } from './sort';
 import s from './ViewMenu.module.css';
 
@@ -21,6 +22,8 @@ export interface ViewMenuProps {
   inspector: { shown: boolean; toggle: () => void };
   /** Show the layout switch in the menu (when the toolbar is too narrow for it). */
   layoutInMenu?: boolean;
+  /** The phone layout: the size is a number of columns, and `more` holds the list's other actions. */
+  phone?: { columns: number; onColumnsChange: (columns: number) => void; more?: (close: () => void) => React.ReactNode };
 }
 
 const LAYOUTS: { value: LayoutKind; label: string; icon: React.ReactNode }[] = [
@@ -41,13 +44,17 @@ export function LayoutSwitch({ kind, onKindChange }: { kind: LayoutKind; onKindC
  * room for its switch. It stays open while you change things; Escape or a
  * click outside closes it.
  */
-export function ViewMenu({ kind, onKindChange, size, onSizeChange, sort, sortOptions, onSortChange, inspector, layoutInMenu = false }: ViewMenuProps) {
+export function ViewMenu({ kind, onKindChange, size, onSizeChange, sort, sortOptions, onSortChange, inspector, layoutInMenu = false, phone }: ViewMenuProps) {
   const [thumbnails, setThumbnails] = usePrefThumbnails();
   const { field, dir } = splitSort(sort);
   return (
     <Popover
       align="right"
-      trigger={({ open, toggle }) => (
+      trigger={({ open, toggle }) => phone ? (
+        <BarButton label="View options" aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
+          <EllipsisVertical size={21} strokeWidth={1.8} aria-hidden />
+        </BarButton>
+      ) : (
         <Tooltip label="View options">
           <IconButton label="View options" nativeTitle={false} aria-haspopup="dialog" aria-expanded={open} aria-pressed={open} onClick={toggle}>
             <PanelsTopLeft size={15} aria-hidden />
@@ -55,7 +62,7 @@ export function ViewMenu({ kind, onKindChange, size, onSizeChange, sort, sortOpt
         </Tooltip>
       )}
     >
-      {() => (
+      {(close) => (
         <div className={s.menu} aria-label="View options">
           {layoutInMenu && (
             <div className={s.row}>
@@ -78,7 +85,22 @@ export function ViewMenu({ kind, onKindChange, size, onSizeChange, sort, sortOpt
           </div>
           <label className={s.row}>
             Size
-            <input className={s.slider} type="range" min={SIZE_MIN} max={SIZE_MAX} step={SIZE_STEP} value={size} disabled={kind === 'list'} onChange={(e) => onSizeChange(Number(e.target.value))} />
+            {phone ? (
+              // right is bigger here too, so fewer columns
+              <input
+                className={s.slider}
+                type="range"
+                min={PHONE_COLS_MIN}
+                max={PHONE_COLS_MAX}
+                step={1}
+                value={PHONE_COLS_MIN + PHONE_COLS_MAX - phone.columns}
+                aria-valuetext={phone.columns === 1 ? '1 column' : `${phone.columns} columns`}
+                disabled={kind === 'list'}
+                onChange={(e) => phone.onColumnsChange(PHONE_COLS_MIN + PHONE_COLS_MAX - Number(e.target.value))}
+              />
+            ) : (
+              <input className={s.slider} type="range" min={SIZE_MIN} max={SIZE_MAX} step={SIZE_STEP} value={size} disabled={kind === 'list'} onChange={(e) => onSizeChange(Number(e.target.value))} />
+            )}
           </label>
           <div className={s.row}>
             <label htmlFor="view-sort">Sort by</label>
@@ -109,8 +131,16 @@ export function ViewMenu({ kind, onKindChange, size, onSizeChange, sort, sortOpt
             <span>
               Show inspector <KeyOf id="itemList.inspector" />
             </span>
-            <Switch checked={inspector.shown} onChange={inspector.toggle} />
+            <Switch
+              checked={inspector.shown}
+              onChange={() => {
+                inspector.toggle();
+                // it covers the screen on a phone
+                if (phone) close();
+              }}
+            />
           </label>
+          {phone?.more?.(close)}
         </div>
       )}
     </Popover>

@@ -69,3 +69,6 @@
   color: var(--danger);
   font-weight: 600;
 }
+:global([data-phone]) .section {
+  padding: 0 var(--phone-pad);
+}

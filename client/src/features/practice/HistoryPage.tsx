@@ -92,7 +92,7 @@ export function HistoryPage() {
 
   return (
     <Page width="column" as="div">
-      <PageHeader title="Practice" meta={<PracticeTabs />} />
+      <PageHeader title="Practice" tabs={<PracticeTabs />} />
       <div className={s.body}>
         <div className={s.controls}>
           <Segmented label="Period" options={PERIODS} value={period} onChange={(v) => setPeriod(v)} />

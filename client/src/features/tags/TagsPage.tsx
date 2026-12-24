@@ -9,6 +9,7 @@ import { TAG_TYPES } from '@/api/types';
 import { Button, cx, EmptyState, ErrorBox, Highlight, Segmented, Select, Spinner, TextField } from '@/components/ui';
 import { Page, PageHeader } from '@/components/ui/PageHeader';
 import { useTagCategories } from '@/features/search/FiltersPanel';
+import { useIsPhone } from '@/lib/device';
 import { useTagTypeCounts } from './api';
 import { CategoriesView } from './CategoriesView';
 import { TagDetail } from './TagDetail';
@@ -41,6 +42,7 @@ export function TagsPage() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'categories' ? 'categories' : 'tags';
   const can = useCan();
+  const phone = useIsPhone();
   const [needle, setNeedle] = useState('');
   const [debounced, setDebounced] = useState('');
   const [type, setType] = useState<TagType | 'all'>('all');
@@ -104,7 +106,7 @@ export function TagsPage() {
     <Page className={s.page}>
       <PageHeader
         title="Tags"
-        meta={
+        tabs={
           <Segmented
             label="View"
             options={[
@@ -115,20 +117,16 @@ export function TagsPage() {
             onChange={setView}
           />
         }
-        actions={
+        main={
           view === 'tags' &&
-          can('tags:create') && (
-            <Button
-              variant="primary"
-              icon={<Plus size={14} aria-hidden />}
-              onClick={() => {
-                select(null);
-                setCreating(true);
-              }}
-            >
-              New tag
-            </Button>
-          )
+          can('tags:create') && {
+            label: 'New tag',
+            icon: <Plus size={phone ? 22 : 14} aria-hidden />,
+            onClick: () => {
+              select(null);
+              setCreating(true);
+            },
+          }
         }
       />
 
@@ -144,6 +142,7 @@ export function TagsPage() {
               value={needle}
               onChange={(e) => setNeedle(e.target.value)}
               className={s.find}
+              fieldClassName={s.findField}
             />
             <div className={s.types} role="group" aria-label="Type">
               {(['all', ...TAG_TYPES] as const).map((t) => (
@@ -184,10 +183,10 @@ export function TagsPage() {
                   <thead>
                     <tr>
                       <th className={s.colName}>Name</th>
-                      <th>Aliases</th>
+                      <th className={s.wide}>Aliases</th>
                       <th className={s.colType}>Type</th>
                       <th className={cx(s.num, s.colItems)}>Items</th>
-                      <th>Implies</th>
+                      <th className={s.wide}>Implies</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -202,7 +201,7 @@ export function TagsPage() {
                               <Highlight text={name} positions={fuzzy && t.matchedName === name ? matchPositions(debounced, name) : undefined} />
                             </button>
                           </td>
-                          <td className={s.dim} title={t.names.slice(1).join(', ') || undefined}>
+                          <td className={cx(s.dim, s.wide)} title={t.names.slice(1).join(', ') || undefined}>
                             {t.names.slice(1).map((alias, i) => (
                               <span key={alias}>
                                 {i > 0 && ', '}
@@ -212,7 +211,7 @@ export function TagsPage() {
                           </td>
                           <td className={s.dim} title={typeLabel(t)}>{typeLabel(t)}</td>
                           <td className={cx(s.num, s.dim)}>{t.usages.toLocaleString()}</td>
-                          <td className={s.dim} title={t.implications.map((x) => x.names[0]).join(', ') || undefined}>
+                          <td className={cx(s.dim, s.wide)} title={t.implications.map((x) => x.names[0]).join(', ') || undefined}>
                             <div className={s.implied}>
                               {t.implications.slice(0, MAX_IMPLIED).map((x, i, shown) => (
                                 <span key={x.names[0]} className={s.impliedName}>

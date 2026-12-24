@@ -187,6 +187,9 @@
   /* pages: space above the header, and the width of a centred column page */
   --page-pad-top: 20px;
   --page-column: 1040px;
+  /* the phone layout: its top bar, and the room beside a page */
+  --phone-bar-h: 56px;
+  --phone-pad: 12px;
 
   /* how long a loaded image fades in over its colour placeholder */
   --fade-in: 150ms;

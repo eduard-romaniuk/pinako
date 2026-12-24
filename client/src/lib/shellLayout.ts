@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
+import { useIsPhone } from './device';
 import { useDevicePref } from './devicePref';
 import { usePanelsHidden } from './panels';
 
@@ -18,8 +19,6 @@ export const RAIL_W = 52;
 export const MIN_PAGE_W = 640;
 /** Below this window width the sidebar starts as the rail. */
 export const NARROW_SIDEBAR = 1000;
-/** The phone layout: panels stack, nothing resizes. */
-export const PHONE = 760;
 
 export const clampWidth = (w: number, { min, max }: { min: number; max: number }) => Math.round(Math.min(max, Math.max(min, w)));
 
@@ -31,6 +30,12 @@ export const isFocusPage = (path: string) => /^\/(item|board)\//.test(path);
  * (or rail) and the inspector leaves the page at least MIN_PAGE_W.
  */
 export const inspectorDocks = (windowW: number, sidebarW: number, inspectorW: number) => windowW - sidebarW - inspectorW >= MIN_PAGE_W;
+
+/** Whether a side panel `panelW` wide sits beside the page now. On a phone it always opens over it. */
+export function usePanelDocks(panelW: number) {
+  const fits = inspectorDocks(useWindowWidth(), useSidebarSpace(), panelW);
+  return !useIsPhone() && fits;
+}
 
 export function useWindowWidth() {
   const [w, setW] = useState(() => window.innerWidth);
@@ -79,11 +84,12 @@ function setNarrowShared(v: boolean) {
   narrowSidebarListeners.forEach((l) => l(v));
 }
 
-/** The width the sidebar takes right now: 0 when Tab hid it, the rail, or its set width. */
+/** The width the sidebar takes right now: 0 when Tab hid it or it is the phone's menu, the rail, or its set width. */
 export function useSidebarSpace() {
   const [open] = useSidebarOpen();
   const [width] = useSidebarWidth();
   const hidden = usePanelsHidden();
-  if (hidden) return 0;
+  const phone = useIsPhone();
+  if (hidden || phone) return 0;
   return open ? clampWidth(width, SIDEBAR) : RAIL_W;
 }

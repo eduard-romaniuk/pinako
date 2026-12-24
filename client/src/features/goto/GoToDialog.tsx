@@ -5,6 +5,8 @@ import { Link, useNavigate } from 'react-router';
 import { get } from '@/api/client';
 import { useCan, useFolders } from '@/api/queries';
 import type { Item, Paged, Tag } from '@/api/types';
+import { useBackCloses } from '@/lib/backCloses';
+import { useIsPhone } from '@/lib/device';
 import { cx, Highlight, IconButton, Kbd } from '@/components/ui';
 import { FolderGlyph } from '@/features/folders/FolderGlyph';
 import { tagHref } from '@/features/tags/tagHref';
@@ -52,6 +54,7 @@ export function GoToDialog() {
 
 function Dialog() {
   useShortcutContext('goto');
+  useBackCloses(useIsPhone(), closeGoTo);
   const can = useCan();
   const tabs = useMemo(() => TABS.filter((t) => can(t.privilege)), [can]);
   const [tab, setTab] = useState<GoToTab>(tabs[0]?.id ?? 'folders');
@@ -291,7 +294,7 @@ function Dialog() {
           {!loading && rows.length === 0 && <div className={s.empty}>{text.trim() ? meta.noMatch : meta.none}</div>}
           <div ref={sentinelRef} className={s.sentinel} />
         </div>
-        <div className={s.footer}>
+        <div className={cx(s.footer, 'key-hint')}>
           <span>
             Switch <Kbd>Tab</Kbd>
           </span>

@@ -7,7 +7,8 @@ import type { Paged, Tag, TagCategory, TagType, Unpaged, User } from '@/api/type
 import { TAG_TYPES } from '@/api/types';
 import { Button, Chip, cx, Spinner, TextField } from '@/components/ui';
 import { ResizeHandle } from '@/components/ui/ResizeHandle';
-import { clampWidth, FILTERS, inspectorDocks, useFiltersWidth, useSidebarSpace, useWindowWidth } from '@/lib/shellLayout';
+import { useIsPhone } from '@/lib/device';
+import { clampWidth, FILTERS, useFiltersWidth, usePanelDocks } from '@/lib/shellLayout';
 import { Popover } from '@/components/ui/Popover';
 import { FolderGlyph } from '@/features/folders/FolderGlyph';
 import { FolderPicker } from '@/features/folders/FolderPicker';
@@ -53,7 +54,7 @@ const short = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1)
 export function useFiltersLayout() {
   const [width, setWidth] = useFiltersWidth();
   const w = clampWidth(width, FILTERS);
-  const docked = inspectorDocks(useWindowWidth(), useSidebarSpace(), w);
+  const docked = usePanelDocks(w);
   return { width: w, setWidth, docked };
 }
 
@@ -74,6 +75,7 @@ export function FiltersPanel({
   onClose: () => void;
   layout: ReturnType<typeof useFiltersLayout>;
 }) {
+  const phone = useIsPhone();
   const [tab, setTab] = useState<TagType>('general');
   const [needle, setNeedle] = useState('');
   // The non-tag filter whose controls are open; one at a time, all folded when the panel opens.
@@ -220,7 +222,7 @@ export function FiltersPanel({
           <MoreSection {...fold('more')} />
         </div>
       </div>
-      <ResizeHandle label="Resize filters" edge="left" width={layout.width} limits={FILTERS} onChange={layout.setWidth} />
+      {!phone && <ResizeHandle label="Resize filters" edge="left" width={layout.width} limits={FILTERS} onChange={layout.setWidth} />}
     </aside>
   );
 }

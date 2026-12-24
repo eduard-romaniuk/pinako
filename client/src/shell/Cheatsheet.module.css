@@ -9,7 +9,7 @@
 }
 .card {
   width: min(calc(var(--columns) * 280px + (var(--columns) - 1) * var(--space-6) + 2 * var(--space-5)), 100%);
-  max-height: calc(100vh - 2 * var(--space-6));
+  max-height: calc(100dvh - 2 * var(--space-6));
   overflow-y: auto;
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border);

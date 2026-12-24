@@ -5,7 +5,7 @@
   z-index: 20;
   flex: 0 0 var(--filters-w);
   width: var(--filters-w);
-  height: 100vh;
+  height: 100dvh;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -384,4 +384,31 @@
 }
 .dateField input {
   color-scheme: inherit;
+}
+:global([data-phone]) .overlay {
+  width: 100%;
+  box-shadow: none;
+}
+/* 16px, or the browser zooms in on the field being typed in */
+:global([data-phone]) .panel input:not([type='range'], [type='checkbox']) {
+  font-size: 16px;
+}
+:global([data-phone]) .row,
+:global([data-phone]) .foldToggle {
+  min-height: 44px;
+}
+/* Sideways there is no height to share between the tags and the rest: it all scrolls as one. */
+@media (max-height: 500px) {
+  :global([data-phone]) .body {
+    display: block;
+    overflow-y: auto;
+  }
+  :global([data-phone]) .tags,
+  :global([data-phone]) .side {
+    max-height: none;
+  }
+  :global([data-phone]) .list {
+    flex: none;
+    max-height: 60dvh;
+  }
 }

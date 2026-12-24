@@ -2,6 +2,8 @@ import { Navigate, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { useFileAccess, useInfo } from '@/api/queries';
 import { useSession } from '@/api/session';
 import { ErrorBox, Spinner } from '@/components/ui';
+import { useBackGuard } from '@/lib/backCloses';
+import { useDrawerOpen } from '@/lib/drawer';
 import { usePanelsHidden } from '@/lib/panels';
 import { useApplyTransparentBg } from '@/lib/transparentBg';
 import s from './AppShell.module.css';
@@ -21,7 +23,9 @@ export function AppShell() {
   const files = useFileAccess();
   const location = useLocation();
   const panelsHidden = usePanelsHidden();
+  const drawerOpen = useDrawerOpen();
   useApplyTransparentBg();
+  useBackGuard();
 
   if (!session) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
@@ -44,7 +48,7 @@ export function AppShell() {
   return (
     <div className={s.shell}>
       {!panelsHidden && <Sidebar />}
-      <div className={s.content}>
+      <div className={s.content} inert={drawerOpen}>
         <Outlet />
       </div>
       {panelsHidden && (

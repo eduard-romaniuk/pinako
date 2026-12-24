@@ -3,10 +3,11 @@ import { LayoutDashboard, MoreHorizontal, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCan } from '@/api/queries';
-import { Button, EmptyState, ErrorBox, Select, Spinner } from '@/components/ui';
+import { EmptyState, ErrorBox, Select, Spinner } from '@/components/ui';
 import { Page, PageHeader, PageMeta } from '@/components/ui/PageHeader';
 import { toast } from '@/components/ui/Toast';
 import { mediaUrl } from '@/lib/media';
+import { useIsPhone } from '@/lib/device';
 import { formatAgo } from '@/lib/format';
 import { createBoard, invalidateBoards, useBoards } from './api';
 import s from './BoardsPage.module.css';
@@ -56,6 +57,7 @@ function Card({ board, onMenu, draggable }: { board: BoardSummary; onMenu: (e: R
 export function BoardsPage() {
   const boards = useBoards();
   const can = useCan();
+  const phone = useIsPhone();
   const nav = useNavigate();
   const qc = useQueryClient();
   const [sort, setSort] = useState<Sort>('edited');
@@ -82,18 +84,12 @@ export function BoardsPage() {
         title="All boards"
         meta={boards.data && <PageMeta>{boards.data.length === 1 ? '1 board' : `${boards.data.length} boards`}</PageMeta>}
         actions={
-          <>
-            <Select aria-label="Sort boards" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-              <option value="edited">Sort: Last edited</option>
-              <option value="name">Sort: Name</option>
-            </Select>
-            {can('boards:create') && (
-              <Button variant="primary" icon={<Plus size={15} aria-hidden />} onClick={create}>
-                New board
-              </Button>
-            )}
-          </>
+          <Select aria-label="Sort boards" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+            <option value="edited">Sort: Last edited</option>
+            <option value="name">Sort: Name</option>
+          </Select>
         }
+        main={can('boards:create') && { label: 'New board', icon: <Plus size={phone ? 22 : 15} aria-hidden />, onClick: create }}
       />
       {boards.isPending && <Spinner />}
       {boards.isError && <ErrorBox error={boards.error} />}

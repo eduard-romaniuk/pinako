@@ -4,13 +4,12 @@ import { useCan } from '@/api/queries';
 import { TABS as GOTO_TABS } from '@/features/goto/goto';
 import { toggleGoTo } from '@/features/goto/store';
 import { panelsHidden, togglesPanels, togglePanels } from '@/lib/panels';
+import { isPhone } from '@/lib/device';
 import { currentShortcutContext, matches, showsAnywhere } from '@/lib/shortcuts';
 import { useSidebarOpen } from '@/lib/shellLayout';
 
 const typing = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
-
-const narrow = () => matchMedia('(max-width: 760px)').matches;
 
 const isZoomKey = (e: KeyboardEvent) =>
   ['=', '+', '-', '_', '0'].includes(e.key) || ['NumpadAdd', 'NumpadSubtract', 'Numpad0'].includes(e.code);
@@ -34,9 +33,9 @@ export function Shortcuts() {
       // a practice session has the whole screen and keys of its own
       if (!showsAnywhere(currentShortcutContext())) return;
       const isTyping = typing(e.target);
-      // Tab keeps moving focus in fields, dialogs and on narrow screens.
+      // Tab keeps moving focus in fields, dialogs and on the phone layout.
       const dialogOpen = document.querySelector('[role="dialog"]') !== null;
-      if (togglesPanels(e, isTyping, dialogOpen) && !narrow()) {
+      if (togglesPanels(e, isTyping, dialogOpen) && !isPhone()) {
         e.preventDefault();
         togglePanels();
         return;
@@ -59,7 +58,7 @@ export function Shortcuts() {
       } else if (matches(e, 'anywhere.upload')) {
         e.preventDefault();
         navigate('/upload');
-      } else if (matches(e, 'anywhere.sidebar') && !panelsHidden() && !narrow()) {
+      } else if (matches(e, 'anywhere.sidebar') && !panelsHidden() && !isPhone()) {
         // collapses the sidebar to its rail and opens it again
         e.preventDefault();
         setSidebarOpen(!sidebarOpen);

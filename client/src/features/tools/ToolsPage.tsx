@@ -1,5 +1,7 @@
 import { Navigate, NavLink, Outlet } from 'react-router';
 import { cx } from '@/components/ui';
+import { NestedPages } from '@/components/ui/PageHeader';
+import { PhoneBar } from '@/components/ui/PhoneBar';
 import { toolPath } from './tools';
 import { useTools } from './useTools';
 import s from './ToolsPage.module.css';
@@ -9,6 +11,7 @@ export function ToolsPage() {
   const { tools } = useTools();
   return (
     <div className={s.layout}>
+      <PhoneBar title="Tools" />
       <nav aria-label="Tools" className={s.nav}>
         <span className={s.navLabel}>Tools</span>
         {tools.map((t) => (
@@ -19,7 +22,9 @@ export function ToolsPage() {
         ))}
       </nav>
       <div className={s.main}>
-        <Outlet />
+        <NestedPages>
+          <Outlet />
+        </NestedPages>
       </div>
     </div>
   );

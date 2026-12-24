@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackCloses } from '@/lib/backCloses';
+import { useIsPhone } from '@/lib/device';
 import { cx } from './index';
 import s from './ui.module.css';
 
@@ -44,6 +46,9 @@ export function Popover({
   const ref = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' });
+
+  const phone = useIsPhone();
+  useBackCloses(open && phone, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
