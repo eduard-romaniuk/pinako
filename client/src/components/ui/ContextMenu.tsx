@@ -12,8 +12,10 @@ export interface MenuItem {
   /** Shown greyed out, with `hint` as its tooltip. */
   disabled?: boolean;
   hint?: string;
-  /** Hint at the right edge, e.g. a shortcut. */
+  /** The keys that do the same, at the right edge; not shown on touch screens. */
   shortcut?: string;
+  /** A muted word at the right edge that isn't a key, e.g. a colour format. */
+  aside?: string;
   /** A line above this item. */
   separator?: boolean;
   onSelect?: () => void;
@@ -191,7 +193,8 @@ function Items({ label, items, onClose, sub }: { label: string; items: MenuItem[
           >
             {item.checked === undefined ? item.icon : <Check size={15} aria-hidden style={{ visibility: item.checked ? undefined : 'hidden' }} />}
             <span className={s.menuLabel}>{item.label}</span>
-            {item.shortcut && <span className={s.menuShortcut}>{item.shortcut}</span>}
+            {item.aside && <span className={s.menuShortcut}>{item.aside}</span>}
+            {item.shortcut && <span className={cx(s.menuShortcut, 'key-hint')}>{item.shortcut}</span>}
             {item.toggled && <Check size={15} aria-hidden />}
             {item.items && <ChevronRight size={14} aria-hidden className={s.menuShortcut} />}
           </MenuButton>
@@ -220,7 +223,7 @@ function SliderRow({ item, slider, onHover }: { item: MenuItem; slider: NonNulla
       <div className={s.menuSliderHead}>
         {item.icon}
         <span className={s.menuLabel}>{item.label}</span>
-        <span className={s.menuShortcut}>{slider.format ? slider.format(value) : value}</span>
+        <span className={cx(s.menuShortcut, 'key-hint')}>{slider.format ? slider.format(value) : value}</span>
       </div>
       <input
         type="range"

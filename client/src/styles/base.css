@@ -121,3 +121,13 @@ html[data-resizing] {
 html[data-resizing] * {
   cursor: inherit !important;
 }
+
+/* Something covers the page (lib/scrollLock.ts). */
+html[data-scroll-locked] {
+  overflow: hidden;
+}
+
+/* Text that only names keys: no use without a keyboard. */
+[data-touch] .key-hint {
+  display: none;
+}
