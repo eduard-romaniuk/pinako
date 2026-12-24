@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackCloses } from '@/lib/backCloses';
 import { useIsPhone, useIsTouch } from '@/lib/device';
 import { useScrollLock } from '@/lib/scrollLock';
+import { useVisibleArea } from '@/lib/visibleArea';
 import s from './Sheet.module.css';
 
 /** What a sheet acts on, shown at its top. */
@@ -18,24 +19,6 @@ export interface SheetHeader {
 export function useSheets() {
   const phone = useIsPhone();
   return useIsTouch() && phone;
-}
-
-/** The part of the window the on-screen keyboard leaves free: it covers the page instead of making it shorter. */
-function useVisibleArea() {
-  const [area, setArea] = useState<{ bottom: number; height: number } | null>(null);
-  useEffect(() => {
-    const v = window.visualViewport;
-    if (!v) return;
-    const measure = () => setArea({ bottom: Math.max(0, document.documentElement.clientHeight - v.height - v.offsetTop), height: v.height });
-    measure();
-    v.addEventListener('resize', measure);
-    v.addEventListener('scroll', measure);
-    return () => {
-      v.removeEventListener('resize', measure);
-      v.removeEventListener('scroll', measure);
-    };
-  }, []);
-  return area;
 }
 
 /**

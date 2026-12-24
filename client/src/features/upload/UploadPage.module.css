@@ -419,3 +419,162 @@
 :global([data-phone]) .option select {
   max-width: 100%;
 }
+
+/* Touch: one button in place of the drop area, and nothing under 44 px. */
+.choose {
+  align-self: stretch;
+  justify-content: center;
+  height: 52px;
+  font-size: 16px;
+  font-weight: 600;
+}
+:global([data-touch]) .remove,
+:global([data-touch]) .collapse {
+  width: 44px;
+  height: 44px;
+}
+:global([data-touch]) .check {
+  min-height: 44px;
+}
+:global([data-touch]) .description summary {
+  padding-block: 12px;
+  font-size: var(--text-sm);
+}
+:global([data-touch]) .sources a {
+  min-height: 44px;
+}
+
+/* The phone layout: choose, link, files, options, and the Upload button at the bottom. */
+.phone {
+  /* its height without the keyboard */
+  --upload-bar-h: calc(76px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--upload-bar-h) + var(--typing-room));
+}
+/* Where a field stops when it moves up: under the top bar, with its label. */
+.phone :is(input, textarea) {
+  scroll-margin-top: calc(var(--phone-bar-h) + 44px);
+}
+.uploadBar {
+  position: fixed;
+  right: 0;
+  bottom: var(--covered);
+  left: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px var(--phone-pad);
+  background: var(--bg-bar);
+}
+.cramped .uploadBar {
+  display: none;
+}
+.uploadBar::after {
+  /* only without the keyboard, which covers the system's own bar */
+  content: '';
+  height: max(0px, env(safe-area-inset-bottom) - var(--covered));
+  margin-top: -6px;
+}
+.uploadButton {
+  justify-content: center;
+  height: 52px;
+  font-size: 16px;
+}
+.phoneQueue {
+  display: flex;
+  flex-direction: column;
+}
+.queueHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 32px;
+}
+.queueHead > :first-child {
+  margin-right: auto;
+}
+.phoneQueue .queue {
+  gap: 0;
+}
+.phoneRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 44px;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 64px;
+}
+.phoneRow .thumb {
+  width: 48px;
+  height: 48px;
+}
+.phoneMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-block: 8px;
+}
+.phoneName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.phoneName svg {
+  flex: none;
+  color: var(--muted);
+}
+/* The whole row opens the details; what else is in it stays on top. */
+button.phoneName::after {
+  content: '';
+  position: absolute;
+  inset: 0 56px auto 0;
+  height: 64px;
+}
+.phoneMain .status :is(a, button),
+.phoneRow .remove {
+  position: relative;
+  z-index: 1;
+}
+.phoneMain .status {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  overflow-wrap: anywhere;
+}
+/* The reason beside its Retry button. */
+.phoneMain .fail {
+  flex: 1;
+  min-width: 0;
+}
+.sources svg {
+  flex: none;
+}
+.phoneDetails {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-bottom: var(--space-3);
+}
+:global([data-phone]) .options {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+:global([data-phone]) :is(.option, .common) {
+  flex: none;
+}
+:global([data-phone]) .urlHint {
+  display: none;
+}

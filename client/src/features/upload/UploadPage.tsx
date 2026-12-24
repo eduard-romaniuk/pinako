@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, ChevronDown, ChevronRight, ExternalLink, Folder as FolderIcon, Globe, Link2, RotateCcw, Upload, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, ExternalLink, Folder as FolderIcon, Globe, Image as ImageIcon, Link2, RotateCcw, Upload, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useCan, useFolders, useInfo, useMe } from '@/api/queries';
-import { Button, cx, EmptyState, Select, Spinner, TextField } from '@/components/ui';
+import { Button, cx, EmptyState, MiddleEllipsis, Select, Spinner, TextField } from '@/components/ui';
 import { Page, PageHeader } from '@/components/ui/PageHeader';
 import { artBadgeOfFile } from '@/lib/artFiles';
 import { formatBytes } from '@/lib/format';
@@ -11,10 +11,13 @@ import { TagInput } from '@/features/tags/TagInput';
 import { TYPE_PREFIXES } from '@/features/tags/tagMeta';
 import type { Folder, TagType } from '@/api/types';
 import { buildTree, visibleNodes } from '@/shell/folderTree';
+import { useIsPhone, useIsTouch } from '@/lib/device';
 import { thumbSrc } from '@/lib/media';
+import { useVisibleArea } from '@/lib/visibleArea';
 import {
   ACCEPT,
   blockedGroups,
+  canRetry,
   filesFromDrop,
   filesFromPicker,
   hasFiles,
@@ -30,6 +33,8 @@ import s from './UploadPage.module.css';
 
 export function UploadPage() {
   const can = useCan();
+  const phone = useIsPhone();
+  const touch = useIsTouch();
   const { queue, groups, options, running } = useUploads();
   const qc = useQueryClient();
   const folders = useFolders().data ?? [];
@@ -75,6 +80,7 @@ export function UploadPage() {
   const waiting = blockedGroups(groups, folders, options.folderId);
   const checking = queue.filter((i) => i.status === 'checking').length;
   const done = queue.filter((i) => i.status === 'done').length;
+  const failed = queue.filter(canRetry).length;
   const bytes = pending.reduce((n, i) => n + (i.size ?? 0), 0);
 
   const addUrl = () => {
@@ -84,171 +90,288 @@ export function UploadPage() {
     setUrl('');
   };
 
-  return (
-    <Page width="column">
-      <PageHeader title="Upload" />
+  const ready = `${pending.length} ready${bytes ? ` · ${formatBytes(bytes)}` : ''}${checking ? ` · checking ${checking}` : ''}`;
+  const retryAll = (
+    <Button variant="ghost" size="sm" onClick={() => uploads.retryAll()}>
+      Retry all {failed}
+    </Button>
+  );
 
-      <div
-        // Once files are queued it shrinks to one row, so the queue starts near the top.
-        className={cx(s.drop, queue.length > 0 && s.dropCompact, over && s.over)}
-        onDragOver={(e) => {
-          if (!hasFiles(e.dataTransfer) && !(canFetch.current && hasLink(e.dataTransfer))) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={async (e) => {
-          if (!hasFiles(e.dataTransfer)) {
-            // A link or image dragged from another browser tab
-            const links = canFetch.current ? linksIn(e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')) : [];
-            if (!links.length) return;
-            e.preventDefault();
-            e.stopPropagation();
-            setOver(false);
-            links.forEach((l) => uploads.addUrl(l));
-            return;
-          }
+  const summary = (
+    <div className={s.summary}>
+      <span className={s.sub}>{ready}</span>
+      {touch && failed > 1 && retryAll}
+      {done > 0 && (
+        <Button variant="ghost" size="sm" onClick={() => uploads.clearFinished()}>
+          Clear uploaded
+        </Button>
+      )}
+      {waiting[0] && !running && <span className={s.waiting}>Choose what to do with “{waiting[0].name}” first</span>}
+      <Button variant="primary" disabled={!pending.length || running || waiting.length > 0} onClick={() => uploads.uploadAll(qc, folders)}>
+        {running ? 'Uploading…' : pending.length > 1 ? `Upload all ${pending.length}` : 'Upload'}
+      </Button>
+    </div>
+  );
+
+  const choose = touch ? (
+    <Button className={s.choose} icon={<ImageIcon size={20} strokeWidth={1.8} aria-hidden />} onClick={() => fileInput.current?.click()}>
+      Choose photos or files
+    </Button>
+  ) : (
+    <div
+      // Once files are queued it shrinks to one row, so the queue starts near the top.
+      className={cx(s.drop, queue.length > 0 && s.dropCompact, over && s.over)}
+      onDragOver={(e) => {
+        if (!hasFiles(e.dataTransfer) && !(canFetch.current && hasLink(e.dataTransfer))) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={async (e) => {
+        if (!hasFiles(e.dataTransfer)) {
+          // A link or image dragged from another browser tab
+          const links = canFetch.current ? linksIn(e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')) : [];
+          if (!links.length) return;
           e.preventDefault();
           e.stopPropagation();
           setOver(false);
-          uploads.addDropped(await filesFromDrop(e.dataTransfer), keepTree);
-        }}
-      >
-        <Upload size={queue.length > 0 ? 20 : 32} strokeWidth={1.6} aria-hidden className={s.dropIcon} />
-        <div className={s.dropTitle}>{queue.length > 0 ? 'Drop more images, a folder or a link' : 'Drop images, a folder or a link here'}</div>
-        {queue.length === 0 && <div className={cx(s.dropSub, 'key-hint')}>You can also drop files anywhere in Pinako, or paste an image with Ctrl+V.</div>}
-        <div className={s.pick}>
-          <Button onClick={() => fileInput.current?.click()}>Choose files</Button>
-          <Button onClick={() => folderInput.current?.click()}>Choose folder</Button>
-        </div>
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          accept={ACCEPT.join(',')}
-          hidden
-          onChange={(e) => {
-            uploads.addFiles([...(e.target.files ?? [])]);
-            e.target.value = '';
-          }}
-        />
-        <input
-          ref={folderInput}
-          type="file"
-          hidden
-          {...{ webkitdirectory: '' }}
-          onChange={(e) => {
-            uploads.addDropped(filesFromPicker(e.target.files ?? []), keepTree);
-            e.target.value = '';
-          }}
-        />
+          links.forEach((l) => uploads.addUrl(l));
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(false);
+        uploads.addDropped(await filesFromDrop(e.dataTransfer), keepTree);
+      }}
+    >
+      <Upload size={queue.length > 0 ? 20 : 32} strokeWidth={1.6} aria-hidden className={s.dropIcon} />
+      <div className={s.dropTitle}>{queue.length > 0 ? 'Drop more images, a folder or a link' : 'Drop images, a folder or a link here'}</div>
+      {queue.length === 0 && <div className={cx(s.dropSub, 'key-hint')}>You can also drop files anywhere in Pinako, or paste an image with Ctrl+V.</div>}
+      <div className={s.pick}>
+        <Button onClick={() => fileInput.current?.click()}>Choose files</Button>
+        <Button onClick={() => folderInput.current?.click()}>Choose folder</Button>
       </div>
-
-      {can('uploads:create:from_url') && (
-      <form
-        className={s.urlRow}
-        onSubmit={(e) => {
-          e.preventDefault();
-          addUrl();
+      <input
+        ref={folderInput}
+        type="file"
+        hidden
+        {...{ webkitdirectory: '' }}
+        onChange={(e) => {
+          uploads.addDropped(filesFromPicker(e.target.files ?? []), keepTree);
+          e.target.value = '';
         }}
-      >
-        <TextField
-          label="Or add from a link"
-          showLabel
-          icon={<Link2 size={14} aria-hidden />}
-          placeholder="A post on Danbooru, Gelbooru, Pixiv, X… or an image link"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          className={s.urlField}
-        />
-        <Button type="submit" disabled={!linksIn(url).length}>
-          Fetch
-        </Button>
-        <span className={s.urlHint}>Post pages bring their tags, artist and source. Several links at once work too.</span>
-      </form>
-      )}
+      />
+    </div>
+  );
 
-      <div className={s.options}>
-        <label className={s.option}>
-          <span className="section-label">Put into</span>
-          <Select
-            value={options.folderId ?? ''}
-            onChange={(e) => uploads.setOptions({ folderId: e.target.value ? Number(e.target.value) : null })}
-          >
-            <option value="">Inbox (sort later)</option>
-            {regular.map(({ folder, depth }) => (
-              <option key={folder.id} value={folder.id}>
-                {'  '.repeat(depth)}
-                {folder.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <div className={cx(s.option, s.common)}>
-          <span className="section-label">Tags for every file</span>
-          <TagInput label="Tags for every file" value={options.commonTags} onChange={(commonTags) => uploads.setOptions({ commonTags })} implications="client" />
-        </div>
-        {can('items:autotag') && (
-          <div className={cx(s.option, s.autotag)}>
-            <span className="section-label">Auto-tagging</span>
-            <label className={s.check}>
-              <input type="checkbox" checked={options.autotag} onChange={(e) => uploads.setOptions({ autotag: e.target.checked })} />
-              Auto-tag after upload
-            </label>
-            {saucenaoOn && (
-              <label className={cx(s.check, s.subCheck)}>
-                <input
-                  type="checkbox"
-                  checked={options.saucenao}
-                  disabled={!options.autotag}
-                  onChange={(e) => uploads.setOptions({ saucenao: e.target.checked })}
-                />
-                Also look up on SauceNAO
-              </label>
-            )}
-          </div>
-        )}
-        <div className={s.summary}>
-          <span className={s.sub}>
-            {pending.length} ready{bytes ? ` · ${formatBytes(bytes)}` : ''}
-            {checking ? ` · checking ${checking}` : ''}
-          </span>
-          {done > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => uploads.clearFinished()}>
-              Clear uploaded
-            </Button>
-          )}
-          {waiting[0] && !running && <span className={s.waiting}>Choose what to do with “{waiting[0].name}” first</span>}
-          <Button variant="primary" disabled={!pending.length || running || waiting.length > 0} onClick={() => uploads.uploadAll(qc, folders)}>
-            {running ? 'Uploading…' : pending.length > 1 ? `Upload all ${pending.length}` : 'Upload'}
-          </Button>
-        </div>
+  const link = can('uploads:create:from_url') && (
+    <form
+      className={s.urlRow}
+      onSubmit={(e) => {
+        e.preventDefault();
+        addUrl();
+      }}
+    >
+      <TextField
+        label="Or add from a link"
+        showLabel
+        icon={<Link2 size={14} aria-hidden />}
+        placeholder={phone ? 'Page or image link' : 'A post on Danbooru, Gelbooru, Pixiv, X… or an image link'}
+        inputMode="url"
+        enterKeyHint="go"
+        autoCapitalize="off"
+        autoComplete="off"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        className={s.urlField}
+      />
+      <Button type="submit" disabled={!linksIn(url).length}>
+        {phone ? 'Add' : 'Fetch'}
+      </Button>
+      <span className={s.urlHint}>Post pages bring their tags, artist and source. Several links at once work too.</span>
+    </form>
+  );
+
+  const settings = (
+    <div className={s.options}>
+      <label className={s.option}>
+        <span className="section-label">Put into</span>
+        <Select
+          value={options.folderId ?? ''}
+          onChange={(e) => uploads.setOptions({ folderId: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">Inbox (sort later)</option>
+          {regular.map(({ folder, depth }) => (
+            <option key={folder.id} value={folder.id}>
+              {'  '.repeat(depth)}
+              {folder.name}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <div className={cx(s.option, s.common)}>
+        <span className="section-label">Tags for every file</span>
+        <TagInput label="Tags for every file" value={options.commonTags} onChange={(commonTags) => uploads.setOptions({ commonTags })} implications="client" />
       </div>
-
-      {queue.length === 0 ? (
-        <EmptyState title="Nothing to upload yet" />
-      ) : (
-        <ul className={s.queue}>
-          {queue.map((it, i) => {
-            const group = groupOf(it);
-            if (!group) return <QueueRow key={it.id} entry={it} />;
-            // A dropped folder renders once, where its first file is.
-            if (queue.findIndex((x) => x.groupId === group.id) !== i) return null;
-            return (
-              <GroupBlock
-                key={group.id}
-                group={group}
-                files={queue.filter((x) => x.groupId === group.id)}
-                folders={folders}
-                parent={options.folderId}
-                running={running}
+      {can('items:autotag') && (
+        <div className={cx(s.option, s.autotag)}>
+          <span className="section-label">Auto-tagging</span>
+          <label className={s.check}>
+            <input type="checkbox" checked={options.autotag} onChange={(e) => uploads.setOptions({ autotag: e.target.checked })} />
+            Auto-tag after upload
+          </label>
+          {saucenaoOn && (
+            <label className={cx(s.check, s.subCheck)}>
+              <input
+                type="checkbox"
+                checked={options.saucenao}
+                disabled={!options.autotag}
+                onChange={(e) => uploads.setOptions({ saucenao: e.target.checked })}
               />
-            );
-          })}
-        </ul>
+              Also look up on SauceNAO
+            </label>
+          )}
+        </div>
       )}
+      {!phone && summary}
+    </div>
+  );
+
+  const list = queue.length > 0 && (
+    <ul className={s.queue}>
+      {queue.map((it, i) => {
+        const group = groupOf(it);
+        if (!group) return phone ? <PhoneRow key={it.id} entry={it} /> : <QueueRow key={it.id} entry={it} />;
+        // A dropped folder renders once, where its first file is.
+        if (queue.findIndex((x) => x.groupId === group.id) !== i) return null;
+        return (
+          <GroupBlock
+            key={group.id}
+            group={group}
+            files={queue.filter((x) => x.groupId === group.id)}
+            folders={folders}
+            parent={options.folderId}
+            running={running}
+          />
+        );
+      })}
+    </ul>
+  );
+
+  const filePicker = (
+    <input
+      ref={fileInput}
+      type="file"
+      multiple
+      accept={ACCEPT.join(',')}
+      hidden
+      onChange={(e) => {
+        uploads.addFiles([...(e.target.files ?? [])]);
+        e.target.value = '';
+      }}
+    />
+  );
+
+  if (phone) {
+    const broken = queue.filter((i) => i.status === 'failed').length;
+    const counts = [
+      pending.length && `${pending.length} ready`,
+      checking && `checking ${checking}`,
+      broken && `${broken} failed`,
+      done && `${done} uploaded`,
+    ].filter(Boolean);
+    return (
+      <PhoneFrame>
+        <PageHeader title="Upload" />
+        {choose}
+        {filePicker}
+        {link}
+        {list && (
+          <section className={s.phoneQueue} aria-label="Files">
+            <div className={s.queueHead}>
+              <span className="section-label" role="status">
+                {counts.join(' · ')}
+              </span>
+              {failed > 1 && retryAll}
+              {done > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => uploads.clearFinished()}>
+                  Clear uploaded
+                </Button>
+              )}
+            </div>
+            {list}
+          </section>
+        )}
+        {settings}
+        <UploadBar>
+          {waiting[0] && !running && <span className={s.waiting}>Choose what to do with “{waiting[0].name}” first</span>}
+          <Button
+            variant="primary"
+            className={s.uploadButton}
+            icon={<Upload size={20} strokeWidth={1.8} aria-hidden />}
+            disabled={!pending.length || running || waiting.length > 0}
+            onClick={() => uploads.uploadAll(qc, folders)}
+          >
+            {running ? 'Uploading…' : pending.length ? `Upload ${pending.length} ${pending.length === 1 ? 'image' : 'images'}` : 'Upload'}
+          </Button>
+        </UploadBar>
+      </PhoneFrame>
+    );
+  }
+
+  return (
+    <Page width="column">
+      <PageHeader title="Upload" />
+      {choose}
+      {filePicker}
+      {link}
+      {settings}
+      {list || <EmptyState title="Nothing to upload yet" />}
     </Page>
+  );
+}
+
+/** Above the keyboard at least this much (px) of the window is hidden; less is the address bar moving. */
+const KEYBOARD = 100;
+/** With less room (px) than this above the keyboard, as on a phone held sideways, the Upload button waits until it closes. */
+const CRAMPED = 260;
+
+/**
+ * The page on the phone layout. The keyboard covers its lower part, and the
+ * Upload button stands on the keyboard: a field being typed in moves up under
+ * the top bar, so that it and its suggestions show between the two.
+ */
+function PhoneFrame({ children }: { children: ReactNode }) {
+  const area = useVisibleArea();
+  const covered = area?.bottom ?? 0;
+  const typing = covered > KEYBOARD;
+  const frame = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!typing) return;
+    const bring = () => {
+      const el = document.activeElement;
+      if (el instanceof HTMLElement && frame.current?.contains(el) && el.matches('input:not([type=checkbox]), textarea')) el.scrollIntoView({ block: 'start' });
+    };
+    bring();
+    document.addEventListener('focusin', bring);
+    return () => document.removeEventListener('focusin', bring);
+  }, [typing]);
+
+  return (
+    <div ref={frame} className={cx(s.phone, typing && area!.height < CRAMPED && s.cramped)} style={{ '--covered': `${covered}px`, '--typing-room': typing ? `${area!.height}px` : '0px' } as CSSProperties}>
+      <Page width="column">{children}</Page>
+    </div>
+  );
+}
+
+/** The Upload button, always in reach at the bottom of the phone layout. */
+function UploadBar({ children }: { children: ReactNode }) {
+  return (
+    <div className={s.uploadBar} data-upload-bar>
+      {children}
+    </div>
   );
 }
 
@@ -375,12 +498,99 @@ function folderPath(folders: Folder[], id: number | null): string {
   return names.join(' / ');
 }
 
-function QueueRow({ entry: it, path }: { entry: QueuedFile; path?: string }) {
-  const editable = it.status === 'ready' || it.status === 'checking' || (it.status === 'failed' && !it.error?.startsWith('Not an image') && !!it.token);
+function Thumb({ entry: it }: { entry: QueuedFile }) {
+  const badge = it.file && artBadgeOfFile(it.file.name);
+  return <div className={s.thumb}>{it.preview ? <img src={it.preview} alt="" /> : badge ? <span className={s.artBadge}>{badge}</span> : <Link2 size={18} aria-hidden />}</div>;
+}
+
+const isEditable = (it: QueuedFile) =>
+  it.status === 'ready' || it.status === 'checking' || (it.status === 'failed' && !it.error?.startsWith('Not an image') && !!it.token);
+
+/** A file's sources, tags and description. */
+function RowDetails({ entry: it }: { entry: QueuedFile }) {
+  const editable = isEditable(it);
   const sources = it.sources ?? [];
   return (
+    <>
+      {sources.length > 0 && (
+        <div className={s.sources}>
+          {sources.map((src) => (
+            <a key={src} href={src} target="_blank" rel="noreferrer" title={src}>
+              <ExternalLink size={11} aria-hidden /> {urlLabel(src)}
+            </a>
+          ))}
+        </div>
+      )}
+      {editable ? (
+        <TagInput
+          label={`Tags for ${it.name}`}
+          value={it.tags}
+          types={prefixTypes(it.tags)}
+          onChange={(t) => uploads.setTags(it.id, t)}
+          placeholder="Add tags, e.g. artist:name series:name"
+          implications="client"
+        />
+      ) : it.status === 'fetching' ? null : (
+        <span className={s.meta}>{it.tags.join(' ')}</span>
+      )}
+      {it.description !== undefined && (
+        <details className={s.description}>
+          <summary>Description from the site</summary>
+          {editable ? (
+            <textarea
+              aria-label={`Description for ${it.name}`}
+              value={it.description}
+              rows={Math.min(8, Math.max(2, it.description.split('\n').length))}
+              onChange={(e) => uploads.setDescription(it.id, e.target.value)}
+            />
+          ) : (
+            <p>{it.description}</p>
+          )}
+        </details>
+      )}
+    </>
+  );
+}
+
+/** A file on the phone layout: its name and state; a tap opens its tags and description. */
+function PhoneRow({ entry: it }: { entry: QueuedFile }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const opens = isEditable(it);
+  const plain = it.status === 'ready' && !it.similar.length;
+  const facts = [it.size ? formatBytes(it.size) : '', it.site ? siteLabel(it.site) : '', it.tags.length ? `${it.tags.length} ${it.tags.length === 1 ? 'tag' : 'tags'}` : ''].filter(Boolean);
+  return (
+    <li className={s.phoneRow}>
+      <Thumb entry={it} />
+      <div className={s.phoneMain}>
+        {opens ? (
+          <button type="button" className={s.phoneName} aria-expanded={open} aria-controls={id} aria-label={`${it.name}, tags and details`} onClick={() => setOpen(!open)}>
+            <MiddleEllipsis text={it.name} />
+            {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+          </button>
+        ) : (
+          <span className={s.phoneName}>
+            <MiddleEllipsis text={it.name} />
+          </span>
+        )}
+        {plain ? <span className={s.meta}>{facts.join(' · ') || 'Ready'}</span> : <div className={s.status}><Status entry={it} inTree={false} /></div>}
+      </div>
+      <button type="button" className={s.remove} aria-label={`Remove ${it.name}`} onClick={() => uploads.remove(it.id)} disabled={it.status === 'uploading'}>
+        <X size={20} aria-hidden />
+      </button>
+      {opens && open && (
+        <div id={id} className={s.phoneDetails}>
+          <RowDetails entry={it} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function QueueRow({ entry: it, path }: { entry: QueuedFile; path?: string }) {
+  return (
     <li className={cx(s.row, path && s.treeRow, it.status === 'duplicate' && s.warnRow, it.similar.length > 0 && it.status === 'ready' && s.warnRow, it.status === 'failed' && s.failRow)}>
-      <div className={s.thumb}>{it.preview ? <img src={it.preview} alt="" /> : it.file && artBadgeOfFile(it.file.name) ? <span className={s.artBadge}>{artBadgeOfFile(it.file.name)}</span> : <Link2 size={18} aria-hidden />}</div>
+      <Thumb entry={it} />
       <div className={s.rowMain}>
         <div className={s.rowHead}>
           {it.site && (
@@ -397,42 +607,7 @@ function QueueRow({ entry: it, path }: { entry: QueuedFile; path?: string }) {
             {it.size ? formatBytes(it.size) : ''}
           </span>
         </div>
-        {sources.length > 0 && (
-          <div className={s.sources}>
-            {sources.map((src) => (
-              <a key={src} href={src} target="_blank" rel="noreferrer" title={src}>
-                <ExternalLink size={11} aria-hidden /> {urlLabel(src)}
-              </a>
-            ))}
-          </div>
-        )}
-        {editable ? (
-          <TagInput
-            label={`Tags for ${it.name}`}
-            value={it.tags}
-            types={prefixTypes(it.tags)}
-            onChange={(t) => uploads.setTags(it.id, t)}
-            placeholder="Add tags, e.g. artist:name series:name"
-            implications="client"
-          />
-        ) : it.status === 'fetching' ? null : (
-          <span className={s.meta}>{it.tags.join(' ')}</span>
-        )}
-        {it.description !== undefined && (
-          <details className={s.description}>
-            <summary>Description from the site</summary>
-            {editable ? (
-              <textarea
-                aria-label={`Description for ${it.name}`}
-                value={it.description}
-                rows={Math.min(8, Math.max(2, it.description.split('\n').length))}
-                onChange={(e) => uploads.setDescription(it.id, e.target.value)}
-              />
-            ) : (
-              <p>{it.description}</p>
-            )}
-          </details>
-        )}
+        <RowDetails entry={it} />
       </div>
       {path && (
         <span className={s.pathChip} title={path}>
@@ -493,7 +668,7 @@ function Status({ entry: it, inTree }: { entry: QueuedFile; inTree: boolean }) {
       return (
         <>
           <span className={s.fail}>{it.error}</span>
-          {(it.file || it.url) && it.error && !it.error.startsWith('Not an image') && (
+          {canRetry(it) && (
             <Button size="sm" variant="ghost" icon={<RotateCcw size={13} aria-hidden />} onClick={() => uploads.retry(it.id)}>
               Retry
             </Button>

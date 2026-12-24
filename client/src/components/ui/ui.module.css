@@ -728,3 +728,7 @@ button.chipExc:hover {
 :global(:root:has([data-selection-bar])) .toast {
   bottom: calc(var(--space-6) + 64px);
 }
+/* And of the Upload button on a phone. */
+:global(:root:has([data-upload-bar])) .toast {
+  bottom: calc(var(--space-3) + 76px);
+}
