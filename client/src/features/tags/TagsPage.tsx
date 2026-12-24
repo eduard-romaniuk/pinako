@@ -59,7 +59,7 @@ export function TagsPage() {
   const fuzzy = debounced.trim() !== '' && !debounced.includes('*');
   const query = [fuzzy ? '' : needleQuery(debounced), type === 'all' ? '' : `type:${type}`, `sort:${sort}`].filter(Boolean).join(' ');
   const browse = useInfiniteQuery({
-    queryKey: ['tags', query],
+    queryKey: ['tags', query, LIST_FIELDS],
     enabled: !fuzzy,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>

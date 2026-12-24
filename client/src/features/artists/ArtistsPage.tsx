@@ -34,7 +34,7 @@ export function ArtistsPage() {
   const n = debounced.trim();
   const query = `type:artist sort:${sort}`;
   const browse = useInfiniteQuery({
-    queryKey: ['tags', query],
+    queryKey: ['tags', query, FIELDS],
     enabled: !n,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => get<Paged<ListTag>>('/tags/', { query: { query, offset: pageParam, limit: 60, fields: FIELDS } }),
