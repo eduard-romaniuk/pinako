@@ -44,6 +44,14 @@
   background: var(--active);
   color: var(--text);
 }
+/* Touch: as tall as the buttons beside it. */
+:global([data-touch]) .zoom {
+  padding: 0;
+  border: 0;
+}
+:global([data-touch]) .percent {
+  min-height: 44px;
+}
 /* Narrow top bar: − / + and the percentage stay. */
 @container item-head (max-width: 1060px) {
   .slider {

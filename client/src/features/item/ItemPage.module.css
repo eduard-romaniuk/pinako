@@ -365,3 +365,27 @@ input.nameGenerated {
     flex: 1 0 0;
   }
 }
+
+/* Touch: chips tall enough for a finger, their buttons as wide as they are tall. */
+:global([data-touch]) :is(.folderChip, .inboxChip, .addChip) {
+  height: auto;
+  min-height: 44px;
+}
+:global([data-touch]) :is(.folderChip, .inboxChip) a {
+  min-height: 44px;
+}
+:global([data-touch]) :is(.folderChip, .inboxChip) button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+}
+:global([data-touch]) .addChip {
+  padding: 0 14px;
+}
+:global([data-touch]) .sectionToggle {
+  min-height: 44px;
+}
+:global([data-touch]) .back {
+  min-height: 44px;
+}

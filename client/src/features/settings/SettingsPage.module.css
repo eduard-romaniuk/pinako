@@ -469,3 +469,10 @@
 :global([data-phone]) .formRow input {
   width: 100%;
 }
+:global([data-touch]) .navItem {
+  height: 44px;
+}
+:global([data-touch]) .check {
+  width: 24px;
+  height: 24px;
+}

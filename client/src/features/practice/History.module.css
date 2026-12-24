@@ -312,3 +312,6 @@
   width: min-content;
   text-align: center;
 }
+:global([data-touch]) .open {
+  min-height: 44px;
+}

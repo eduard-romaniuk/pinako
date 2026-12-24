@@ -332,3 +332,11 @@
 :global([data-phone]) .typeBtn {
   flex: none;
 }
+/* Touch: rows and type buttons tall enough for a finger. */
+:global([data-touch]) .table td {
+  height: 44px;
+  padding-block: 0;
+}
+:global([data-touch]) :is(.nameBtn, .typePick button) {
+  min-height: 44px;
+}

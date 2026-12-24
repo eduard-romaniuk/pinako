@@ -71,3 +71,6 @@
 :global([data-phone]) .navLabel {
   display: none;
 }
+:global([data-touch]) .navItem {
+  height: 44px;
+}

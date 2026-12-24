@@ -353,3 +353,9 @@
   border-radius: var(--radius-lg);
   visibility: visible;
 }
+:global([data-touch]) :is(.fold, .headButton) {
+  min-height: 44px;
+}
+:global([data-touch]) .headButton {
+  padding: 0 10px;
+}
