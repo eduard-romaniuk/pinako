@@ -85,3 +85,6 @@
   padding: 0;
   list-style: none;
 }
+:global([data-touch]) .option {
+  min-height: 44px;
+}

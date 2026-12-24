@@ -80,6 +80,8 @@ export function TagInput({
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const ownId = useId();
+  const fieldId = inputId ?? ownId;
   const has = (list: string[], n: string) => list.some((v) => v.toLowerCase() === n.toLowerCase());
   const raw = typedName(text, literal);
   const sugg = useTagSuggestions<TagOption>(raw, { limit: 8, fields: 'names,type,usages', enabled: autocomplete, literal });
@@ -242,16 +244,18 @@ export function TagInput({
       )}
       {!readOnly && (
         <>
-          <label className="visually-hidden" htmlFor={inputId}>
+          <label className="visually-hidden" htmlFor={fieldId}>
             {label}
           </label>
           <input
             ref={input}
-            id={inputId}
+            id={fieldId}
             className={cx(s.input, canCreate && s.inputAfterType)}
             value={text}
             placeholder={value.length ? '' : placeholder}
             autoFocus={autoFocus}
+            enterKeyHint="enter"
+            autoCapitalize="off"
             role="combobox"
             aria-expanded={open && lines > 0}
             aria-activedescendant={open && lines > 0 ? `${listId}-${choosing ? categoryAt : active}` : undefined}
