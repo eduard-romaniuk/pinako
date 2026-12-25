@@ -198,3 +198,25 @@
   outline: 1.5px solid var(--primary);
   outline-offset: -1.5px;
 }
+/* fingers don't hover: lock and eye always show */
+:global([data-touch]) .row {
+  min-height: 44px;
+}
+:global([data-touch]) .toggles {
+  gap: 0;
+}
+:global([data-touch]) .toggle {
+  width: 40px;
+  height: 44px;
+  opacity: 0.45;
+}
+:global([data-touch]) .toggle.on:not(.inherited) {
+  opacity: 1;
+}
+:global([data-touch]) .chevron {
+  width: 28px;
+  height: 44px;
+}
+:global([data-touch]) .search {
+  height: 44px;
+}

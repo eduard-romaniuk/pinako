@@ -13,6 +13,7 @@ import { FilterChips, rememberTagType } from '@/features/search/FilterChips';
 import { useTagCategories } from '@/features/search/FiltersPanel';
 import { mergeTokens } from '@/features/search/query';
 import { SearchInput } from '@/features/search/SearchInput';
+import { useIsTouch } from '@/lib/device';
 import { thumbSrc } from '@/lib/media';
 import { clampWidth } from '@/lib/shellLayout';
 import { folderPath } from '@/shell/folderTree';
@@ -39,6 +40,7 @@ export interface AddItemsPanelProps {
 
 /** Search the library and drag items onto the board (or double-click them). */
 export function AddItemsPanel({ docked, width, onWidth, onBoard, onAdd, onClose }: AddItemsPanelProps) {
+  const touch = useIsTouch();
   const [text, setText] = useState('');
   const [debounced, setDebounced] = useState('');
   // Filters picked from the suggestions or typed as syntax and entered; kept while the panel is open.
@@ -120,7 +122,7 @@ export function AddItemsPanel({ docked, width, onWidth, onBoard, onAdd, onClose 
           if (e.key === 'Backspace' && !text && chips.length && e.target instanceof HTMLInputElement) setChips(chips.slice(0, -1));
         }}
       >
-        <SearchInput label="Search the library" icon={<Search size={14} aria-hidden />} placeholder="Search the library" value={text} onValueChange={setText} onPickTag={pickTag} autoFocus />
+        <SearchInput label="Search the library" icon={<Search size={14} aria-hidden />} placeholder="Search the library" value={text} onValueChange={setText} onPickTag={pickTag} autoFocus={!touch} />
         <FilterChips tokens={chips} sort="" onChange={setChips} saveLabel={null} />
       </form>
       <div className={s.where}>
@@ -163,8 +165,8 @@ export function AddItemsPanel({ docked, width, onWidth, onBoard, onAdd, onClose 
               aria-pressed={picked.has(item.id)}
               data-touch-drag
               draggable
-              onClick={(e) => toggle(item, e.ctrlKey || e.metaKey || e.shiftKey)}
-              onDoubleClick={() => onAdd([item])}
+              onClick={(e) => toggle(item, touch || e.ctrlKey || e.metaKey || e.shiftKey)}
+              onDoubleClick={() => !touch && onAdd([item])}
               onDragStart={(e) => {
                 const ids = picked.has(item.id) ? [...picked.keys()] : [item.id];
                 e.dataTransfer.setData(ITEMS_TYPE, JSON.stringify(ids));

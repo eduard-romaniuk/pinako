@@ -190,3 +190,14 @@
 :global([data-phone][data-touch]) .crumb {
   display: none;
 }
+/* the options button stays at the edge */
+:global([data-phone]) .top:has(> [aria-haspopup='menu']) {
+  padding-right: 6px;
+}
+:global([data-touch]) .bar > button {
+  min-width: 44px;
+}
+:global([data-touch]) .empty {
+  padding: var(--space-5);
+  text-align: center;
+}

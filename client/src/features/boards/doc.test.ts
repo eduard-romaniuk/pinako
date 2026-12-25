@@ -16,6 +16,8 @@ import {
   elementsIn,
   emptyDoc,
   fitView,
+  itemAt,
+  pinchBoard,
   layoutRow,
   placedSize,
   removeElements,
@@ -282,5 +284,32 @@ describe('keepCentre', () => {
     const next = keepCentre(v, from, to);
     expect(toBoard(next, { x: to.w / 2, y: to.h / 2 })).toEqual(middle);
     expect(next.scale).toBe(0.5);
+  });
+});
+
+describe('pinchBoard', () => {
+  const start = { x: 100, y: 50, scale: 1 };
+  it('keeps the board points under the fingers', () => {
+    const v = pinchBoard(start, { x: 200, y: 200, d: 100 }, { x: 230, y: 180, d: 200 });
+    expect(v.scale).toBe(2);
+    expect(toBoard(v, { x: 230, y: 180 })).toEqual(toBoard(start, { x: 200, y: 200 }));
+  });
+  it('stops at the largest and smallest zoom, still moving along', () => {
+    const v = pinchBoard(start, { x: 0, y: 0, d: 10 }, { x: 5, y: 0, d: 1000 });
+    expect(v.scale).toBe(8);
+    expect(toBoard(v, { x: 5, y: 0 })).toEqual(toBoard(start, { x: 0, y: 0 }));
+  });
+});
+
+describe('itemAt', () => {
+  const at = (id: string, type: BoardElement['type'], x: number): BoardElement => ({ id, type, x, y: 0, w: 100, h: 100, rotation: 0 });
+  const all = [at('back', 'item', 0), at('front', 'item', 50), at('words', 'text', 120), at('frame', 'frame', 0)];
+  it('finds the front-most item and looks through frames', () => {
+    expect(itemAt(all, new Set(), { x: 75, y: 50 })?.id).toBe('front');
+    expect(itemAt(all, new Set(['front']), { x: 75, y: 50 })?.id).toBe('back');
+  });
+  it('finds nothing under a text or beside everything', () => {
+    expect(itemAt(all, new Set(), { x: 130, y: 50 })).toBeNull();
+    expect(itemAt(all, new Set(), { x: 400, y: 50 })).toBeNull();
   });
 });

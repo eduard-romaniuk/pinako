@@ -125,3 +125,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+:global([data-touch]) .whereButton {
+  height: 44px;
+}
