@@ -2,9 +2,10 @@ import Konva from 'konva';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { Circle, Group, Image as KImage, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva';
+import { isTouch, useIsTouch } from '@/lib/device';
 import { byFinger } from '@/lib/longPress';
 import { mediaUrl } from '@/lib/media';
-import { boundsOf, boundsOfAll, elementsIn, toBoard, zoomAt } from './doc';
+import { boundsOf, boundsOfAll, elementsIn, itemAt, toBoard, zoomAt } from './doc';
 import { DRAWN_TYPES, themeInk } from './drawing';
 import { FRAME_HEIGHT, FRAME_WIDTH, framesFirst } from './frames';
 import { generateColours, newPalette } from './palette';
@@ -16,6 +17,7 @@ import type { ToolStyle } from './toolStyle';
 import { GRID, shownAngle, SNAP_DISTANCE, snapBox, type Guide } from './snapping';
 import { pickSource } from './source';
 import type { BoardDoc, BoardElement, BoardItem, Point, Rect as Box, View } from './types';
+import { useBoardTouch } from './useBoardTouch';
 import { useImage } from './useImage';
 
 export type Tool = 'select' | 'hand' | 'text' | 'pen' | 'highlighter' | 'eraser' | 'shape' | 'arrow' | 'frame' | 'palette';
@@ -45,6 +47,9 @@ export interface CanvasProps {
   /** Shift is held: rotation snaps to 15°. */
   shift: boolean;
   editable: boolean;
+  /** Only looked at, by touch: one finger moves the board and a tap opens an item. */
+  viewing: boolean;
+  onOpen: (id: string) => void;
   /** A pan drag began (the Space key then doesn't open the lightbox). */
   onPanStart?: () => void;
   onSelect: (ids: string[], how: 'set' | 'toggle' | 'add') => void;
@@ -80,13 +85,21 @@ const MIN_SIZE = 8;
 const ACCENT = '#d9a441';
 const boxProps = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
+/** Two taps on the same thing this close together (ms) are a double tap. */
+const DOUBLE_TAP = 350;
+
 const ROTATER = 20;
+const ROTATER_TOUCH = 28;
 /** The turn handle is a round button with a turning arrow instead of a square. */
 function styleAnchor(anchor: Konva.Rect) {
+  const touch = isTouch();
+  // A finger may land beside the handle it means.
+  if (touch) anchor.hitStrokeWidth(20);
   if (!anchor.hasName('rotater')) return;
-  anchor.setAttrs({ width: ROTATER, height: ROTATER, offsetX: ROTATER / 2, offsetY: ROTATER / 2 });
+  const size = touch ? ROTATER_TOUCH : ROTATER;
+  anchor.setAttrs({ width: size, height: size, offsetX: size / 2, offsetY: size / 2 });
   anchor.sceneFunc((ctx, shape) => {
-    const c = ROTATER / 2;
+    const c = size / 2;
     ctx.beginPath();
     ctx.arc(c, c, c, 0, Math.PI * 2);
     ctx.closePath();
@@ -161,6 +174,11 @@ export function BoardCanvas(props: CanvasProps) {
   // The angle shown next to the pointer while turning.
   const [turning, setTurning] = useState<{ x: number; y: number; angle: number } | null>(null);
   const ink = useMemo(() => themeInk(), []);
+  const touch = useIsTouch();
+  /** Drops what the press that is down has begun, without a trace. */
+  const abort = useRef<(() => void) | null>(null);
+  /** A finger's drag or resize is being taken back, so its end changes nothing. */
+  const dropped = useRef(false);
 
   const pxScale = view.scale * dpr();
   const margin = 300 / view.scale;
@@ -249,6 +267,7 @@ export function BoardCanvas(props: CanvasProps) {
     el.setPointerCapture(e.pointerId);
     const at = (ev: { clientX: number; clientY: number }) => toBoard(live.current.view, local(ev));
     const done = () => {
+      abort.current = null;
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onCancel);
@@ -266,6 +285,7 @@ export function BoardCanvas(props: CanvasProps) {
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onCancel);
+    abort.current = onCancel;
     return at(e.nativeEvent);
   };
 
@@ -418,7 +438,13 @@ export function BoardCanvas(props: CanvasProps) {
       return;
     }
     const p = local(e);
-    if (stage.current?.getIntersection(p)) return; // on an element: its own handlers take it
+    const hit = stage.current?.getIntersection(p);
+    if (hit) {
+      // on an element: its own handlers take it, but those for a press only hear the mouse
+      const id = touch && e.pointerType !== 'mouse' ? elementOf(hit) : null;
+      if (id && !live.current.selected.has(id)) live.current.onSelect([id], 'set');
+      return;
+    }
     // Empty space: drag a box over the elements to select them.
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     const el = host.current!;
@@ -429,11 +455,15 @@ export function BoardCanvas(props: CanvasProps) {
       end = local(m);
       setMarquee({ x1: p.x, y1: p.y, x2: end.x, y2: end.y });
     };
-    const up = () => {
+    const done = () => {
+      abort.current = null;
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
       setMarquee(null);
+    };
+    const up = () => {
+      done();
       const v = live.current.view;
       if (Math.abs(end.x - p.x) < 4 && Math.abs(end.y - p.y) < 4) {
         if (!additive) live.current.onSelect([], 'set');
@@ -455,7 +485,64 @@ export function BoardCanvas(props: CanvasProps) {
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    abort.current = done;
   };
+
+  /** The element a Konva shape is (part of); null for the handles. */
+  const elementOf = (shape: Konva.Node): string | null => {
+    for (let n: Konva.Node | null = shape; n; n = n.getParent()) if (n.id()) return n.id();
+    return null;
+  };
+
+  // What a finger may have to put back: what was selected, and the nodes being resized.
+  const before = useRef<{ selected: string[]; nodes: Map<Konva.Node, object> }>({ selected: [], nodes: new Map() });
+  const lastTap = useRef<{ id: string; t: number } | null>(null);
+  useBoardTouch(host, {
+    enabled: touch,
+    view,
+    onView: props.onView,
+    pan: panMode || props.viewing,
+    onStart: () => {
+      before.current = { selected: [...live.current.selected], nodes: new Map() };
+    },
+    onCancel: (why) => {
+      abort.current?.();
+      dropped.current = true;
+      for (const { node } of [...Konva.DD._dragElements.values()]) if (node.getStage() === stage.current) node.stopDrag();
+      if (transformer.current?.isTransforming()) transformer.current.stopTransform();
+      dropped.current = false;
+      lastTap.current = null;
+      if (why === 'pinch' && selecting) live.current.onSelect(before.current.selected, 'set');
+    },
+    holds: () => !DRAW_TOOLS.has(tool),
+    onTap: (at, e) => {
+      if (props.viewing) {
+        const item = itemAt(doc.elements, hidden, toBoard(view, at));
+        if (item) live.current.onOpen(item.id);
+        return;
+      }
+      const shape = selecting ? stage.current?.getIntersection(at) : null;
+      const id = shape && elementOf(shape);
+      const last = lastTap.current;
+      lastTap.current = null;
+      if (!shape || !id) return;
+      const where = { x: e.clientX, y: e.clientY };
+      if (shape.findAncestor('.paletteAdd')) return live.current.onPalette(id, where, 'add');
+      if (last?.id === id && e.timeStamp - last.t < DOUBLE_TAP) return openInside(id, where);
+      lastTap.current = { id, t: e.timeStamp };
+      if (selected.size > 1) live.current.onSelect([id], 'set');
+    },
+  });
+
+  // A finger is never quite still, so it has to go a bit further before it drags.
+  useEffect(() => {
+    if (!touch) return;
+    const was = Konva.dragDistance;
+    Konva.dragDistance = 8;
+    return () => {
+      Konva.dragDistance = was;
+    };
+  }, [touch]);
 
   const onDown = useCallback((id: string, e: Konva.KonvaEventObject<MouseEvent>) => {
     if (e.evt.button !== 0 || live.current.tool !== 'select') return;
@@ -470,16 +557,23 @@ export function BoardCanvas(props: CanvasProps) {
     if (e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey) onSelect([id], 'toggle');
     else if (sel.size > 1) onSelect([id], 'set');
   }, []);
-  const onDblClick = useCallback((id: string, e: Konva.KonvaEventObject<MouseEvent>) => {
+  /** A double click or double tap on an element: edit its words, rename it, or pick it out of its group. */
+  const openInside = useCallback((id: string, at: { x: number; y: number }) => {
     const { doc: d, editable: can, tool: t, onEditText } = live.current;
-    if (e.evt.button !== 0 || !can || t !== 'select') return;
+    if (!can || t !== 'select') return;
     const el = d.elements.find((x) => x.id === id);
     if (!el) return;
     if (el.type === 'text') onEditText(id);
     else if (el.type === 'frame') live.current.onRenameFrame(id);
-    else if (el.type === 'palette') live.current.onPalette(id, { x: e.evt.clientX, y: e.evt.clientY }, 'dbl');
+    else if (el.type === 'palette') live.current.onPalette(id, at, 'dbl');
     else if (groupOf(d, el)) live.current.onEnterGroup(id);
   }, []);
+  const onDblClick = useCallback(
+    (id: string, e: Konva.KonvaEventObject<MouseEvent>) => {
+      if (e.evt.button === 0) openInside(id, { x: e.evt.clientX, y: e.evt.clientY });
+    },
+    [openInside],
+  );
   const onContext = useCallback((id: string, e: Konva.KonvaEventObject<PointerEvent>) => {
     e.evt.preventDefault();
     const { selected: sel, onSelect, tool: t } = live.current;
@@ -537,6 +631,10 @@ export function BoardCanvas(props: CanvasProps) {
     setOffsets(null);
     setGuides((g) => (g.length ? [] : g));
     if (!d || !st) return;
+    if (dropped.current) {
+      for (const [i, p] of d.start) st.findOne('#' + i)?.position(p);
+      return;
+    }
     const els = new Map(live.current.doc.elements.map((e) => [e.id, e]));
     const moving = new Set([...d.start.keys(), ...d.extra]);
     const grabbed = st.findOne('#' + id);
@@ -574,6 +672,23 @@ export function BoardCanvas(props: CanvasProps) {
   }, []);
   const handlers: Handlers = useMemo(() => ({ onDown, onClick, onDblClick, onDragStart, onDragMove, onDragEnd, onContext, onPaletteAdd }), [onDown, onClick, onDblClick, onDragStart, onDragMove, onDragEnd, onContext, onPaletteAdd]);
 
+  /** A palette's node at another size: its card, and the Add row under it. */
+  const sizePalette = (n: Konva.Node, w: number, h: number) => {
+    // the handles follow the card's own box
+    (n as Konva.Container).findOne('.paletteCard')?.size({ width: w, height: h });
+    // the Add row stays under the card and as wide as it
+    const add = (n as Konva.Container).findOne<Konva.Group>('.paletteAdd');
+    if (add) {
+      add.y(h);
+      for (const part of add.getChildren()) part.width(w);
+    }
+  };
+
+  const onTransformStart = () => {
+    const nodes = transformer.current?.nodes() ?? [];
+    before.current.nodes = new Map(nodes.map((n) => [n, { x: n.x(), y: n.y(), width: n.width(), height: n.height(), scaleX: n.scaleX(), scaleY: n.scaleY(), rotation: n.rotation() }]));
+  };
+
   const onTransform = () => {
     const tr = transformer.current;
     if (!tr) return;
@@ -593,14 +708,7 @@ export function BoardCanvas(props: CanvasProps) {
       const w = Math.max(MIN_SIZE, n.width() * Math.abs(n.scaleX()));
       const h = Math.max(MIN_SIZE, n.height() * Math.abs(n.scaleY()));
       n.setAttrs({ width: w, height: h, scaleX: n.scaleX() < 0 ? -1 : 1, scaleY: n.scaleY() < 0 ? -1 : 1 });
-      // the handles follow the card's own box
-      (n as Konva.Container).findOne('.paletteCard')?.size({ width: w, height: h });
-      // the Add row stays under the card and as wide as it
-      const add = (n as Konva.Container).findOne<Konva.Group>('.paletteAdd');
-      if (add) {
-        add.y(h);
-        for (const part of add.getChildren()) part.width(w);
-      }
+      sizePalette(n, w, h);
     }
     if (texts) setResizing(texts);
     const p = stage.current?.getPointerPosition();
@@ -613,6 +721,14 @@ export function BoardCanvas(props: CanvasProps) {
     setResizing(null);
     const tr = transformer.current;
     if (!tr) return;
+    if (dropped.current) {
+      for (const [n, attrs] of before.current.nodes) {
+        n.setAttrs(attrs);
+        if (byId.get(n.id())?.type === 'palette') sizePalette(n, n.width(), n.height());
+      }
+      tr.forceUpdate();
+      return;
+    }
     const els = new Map(live.current.doc.elements.map((e) => [e.id, e]));
     const patches = new Map<string, Partial<BoardElement>>();
     for (const n of tr.nodes()) {
@@ -651,6 +767,11 @@ export function BoardCanvas(props: CanvasProps) {
       return;
     }
     setEndDrag(null);
+    if (dropped.current) {
+      const [x = 0, y = 0] = which === 'a' ? (a.points ?? []) : (a.points ?? []).slice(2);
+      node.position({ x, y });
+      return;
+    }
     const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = a.points ?? [];
     const next: BoardElement = { ...a, points: which === 'a' ? [p.x, p.y, x2, y2] : [x1, y1, p.x, p.y], ...(which === 'a' ? { start: target ?? undefined } : { end: target ?? undefined }) };
     const r = resolveArrow(next, (id) => (id === a.id ? undefined : live.current.doc.elements.find((e) => e.id === id)));
@@ -742,14 +863,15 @@ export function BoardCanvas(props: CanvasProps) {
             enabledAnchors={anchors}
             rotationSnaps={shift ? SNAPS_15 : []}
             rotationSnapTolerance={7.5}
-            anchorSize={9}
-            anchorCornerRadius={2}
+            anchorSize={touch ? 14 : 9}
+            anchorCornerRadius={touch ? 4 : 2}
             anchorStroke={ACCENT}
             anchorFill="#ffffff"
             borderStroke={ACCENT}
             borderStrokeWidth={1.5}
-            rotateAnchorOffset={26}
+            rotateAnchorOffset={touch ? 36 : 26}
             boundBoxFunc={(oldBox, newBox) => (Math.abs(newBox.width) < MIN_SIZE || Math.abs(newBox.height) < MIN_SIZE ? oldBox : newBox)}
+            onTransformStart={onTransformStart}
             onTransform={onTransform}
             onTransformEnd={onTransformEnd}
             anchorStyleFunc={styleAnchor}
@@ -764,7 +886,8 @@ export function BoardCanvas(props: CanvasProps) {
                   key={which}
                   x={at.x}
                   y={at.y}
-                  radius={6 / view.scale}
+                  radius={(touch ? 9 : 6) / view.scale}
+                  hitStrokeWidth={(touch ? 24 : 1.5) / view.scale}
                   fill="#ffffff"
                   stroke={ACCENT}
                   strokeWidth={1.5 / view.scale}

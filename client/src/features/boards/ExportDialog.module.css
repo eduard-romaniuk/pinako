@@ -58,3 +58,11 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+/* names above their choices: beside them the longest row doesn't fit */
+:global([data-phone]) .row {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+:global([data-phone]) .label {
+  padding-top: 0;
+}

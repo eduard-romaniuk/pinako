@@ -25,6 +25,10 @@ type Point = { x: number; y: number };
 /** What the menus read and do: the editor's state and actions at the time the menu opens. */
 export interface BoardMenuContext {
   editable: boolean;
+  /** Only looked at, by touch: there is nothing to select. */
+  viewing: boolean;
+  /** On a phone, which has no minimap. */
+  phoneView: boolean;
   doc: BoardDoc;
   items: ReadonlyMap<number, BoardItem>;
   view: View | null;
@@ -113,7 +117,7 @@ function paletteMenu(ctx: BoardMenuContext, el: BoardElement, band: number | nul
 
 /** The right-click menu of the board (`id` null) or of the selection that holds element `id`. */
 export function boardMenuItems(ctx: BoardMenuContext, id: string | null): MenuItem[] {
-  const { editable, doc, items, view, selected, selection, flags, menu, showMap, colourCtx, edit, onCommit, setPreview, setSelected, setExporting, setExportFrame, setRenaming, pasteSnippets, pasteSpot, menuPoint, selectableIds, zoomTo, fit, toggleMap, startEditing, open, viewLarge, extractPalettes, groupSelected, ungroupSelected, copySelection, duplicateSelected, removeSelected, arrangeSelected, toggleFlag } = ctx;
+  const { editable, viewing, phoneView, doc, items, view, selected, selection, flags, menu, showMap, colourCtx, edit, onCommit, setPreview, setSelected, setExporting, setExportFrame, setRenaming, pasteSnippets, pasteSpot, menuPoint, selectableIds, zoomTo, fit, toggleMap, startEditing, open, viewLarge, extractPalettes, groupSelected, ungroupSelected, copySelection, duplicateSelected, removeSelected, arrangeSelected, toggleFlag } = ctx;
   if (id === null) {
     const list: MenuItem[] = [];
     if (editable) {
@@ -141,8 +145,17 @@ export function boardMenuItems(ctx: BoardMenuContext, id: string | null): MenuIt
         onSelect: () => void pasteSnippets(clip, pasteSpot(menu ? menuPoint(menu.at) : undefined)),
       });
     }
+    // fingers zoom, so a phone's sheet has no View submenu
+    if (phoneView) {
+      list.push(
+        { label: 'Fit to screen', icon: <Scan size={15} aria-hidden />, onSelect: () => fit() },
+        { label: 'Actual size', icon: <Maximize2 size={15} aria-hidden />, onSelect: () => zoomTo(1) },
+        { label: 'Export board…', icon: <ImageDown size={15} aria-hidden />, disabled: !doc.elements.length, separator: true, onSelect: () => setExporting(true) },
+      );
+      return list;
+    }
     list.push(
-      { label: 'Select all', shortcut: 'Ctrl A', icon: <BoxSelect size={15} aria-hidden />, separator: list.length > 0, disabled: !doc.elements.length, onSelect: () => setSelected(new Set(selectableIds())) },
+      ...(viewing ? [] : [{ label: 'Select all', shortcut: 'Ctrl A', icon: <BoxSelect size={15} aria-hidden />, separator: list.length > 0, disabled: !doc.elements.length, onSelect: () => setSelected(new Set(selectableIds())) }]),
       ...(editable && flags.hidden.size ? [{ label: 'Show all hidden', icon: <Eye size={15} aria-hidden />, onSelect: () => edit(showAll) } as MenuItem] : []),
       { label: 'Export board…', shortcut: menuKey('board.export'), icon: <ImageDown size={15} aria-hidden />, disabled: !doc.elements.length, onSelect: () => setExporting(true) },
       {

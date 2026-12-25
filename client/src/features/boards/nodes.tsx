@@ -1,6 +1,7 @@
 import Konva from 'konva';
 import { memo, useState } from 'react';
 import { Ellipse, Group, Line, Rect, Shape, Text } from 'react-konva';
+import { isTouch } from '@/lib/device';
 import { cardColour, drawPalette, themeInk } from './drawing';
 import { frameColours, withAlpha } from './frames';
 import { ADD_ROW, coloursOf, MAX_COLOURS } from './palette';
@@ -67,7 +68,7 @@ interface Props {
   active?: boolean;
 }
 
-const hitWidth = (thickness: number, scale: number) => Math.max(thickness, 12 / Math.max(scale, 0.05));
+const hitWidth = (thickness: number, scale: number) => Math.max(thickness, (isTouch() ? 28 : 12) / Math.max(scale, 0.05));
 
 function TextNodeImpl({ el, handlers, draggable, ghost, ink }: Props) {
   const props = nodeProps(el, draggable, handlers);
@@ -140,7 +141,7 @@ function FrameNodeImpl({ el, handlers, draggable, scale, ghost, ink }: Props) {
   return (
     <Group {...props} rotation={0} listening={!ghost}>
       <Rect width={el.w} height={el.h} fill={c.fill} listening={false} />
-      <Rect width={el.w} height={el.h} stroke={c.stroke} strokeWidth={1.5} strokeScaleEnabled={false} hitStrokeWidth={Math.max(10, 12 / Math.max(scale, 0.05))} />
+      <Rect width={el.w} height={el.h} stroke={c.stroke} strokeWidth={1.5} strokeScaleEnabled={false} hitStrokeWidth={hitWidth(10, scale)} />
       {el.name !== undefined && (
         <Text
           // the name sits above the frame and is not part of its box, so the handles stay on the frame

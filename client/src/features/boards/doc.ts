@@ -1,3 +1,5 @@
+import type { Pinch } from '@/features/item/touchView';
+import { inElement } from './shapes';
 import type { BoardDoc, BoardElement, Rect, View } from './types';
 
 export const PLACED_SIZE = 400;
@@ -210,6 +212,22 @@ export function zoomAt(view: View, at: { x: number; y: number }, scale: number):
   const wx = (at.x - view.x) / view.scale;
   const wy = (at.y - view.y) / view.scale;
   return { scale: next, x: at.x - wx * next, y: at.y - wy * next };
+}
+
+/** Two fingers went from one place to another: the board points under them went along. */
+export function pinchBoard(start: View, from: Pinch, to: Pinch): View {
+  const v = zoomAt(start, from, (start.scale * to.d) / Math.max(1, from.d));
+  return { ...v, x: v.x + to.x - from.x, y: v.y + to.y - from.y };
+}
+
+/** The front-most item at a board point, unless a text or palette covers it there. Locked ones count. */
+export function itemAt(elements: readonly BoardElement[], hidden: ReadonlySet<string>, p: { x: number; y: number }): BoardElement | null {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const e = elements[i]!;
+    if (hidden.has(e.id) || (e.type !== 'item' && e.type !== 'text' && e.type !== 'palette') || !inElement(e, p)) continue;
+    return e.type === 'item' ? e : null;
+  }
+  return null;
 }
 
 export const toBoard = (view: View, p: { x: number; y: number }) => ({ x: (p.x - view.x) / view.scale, y: (p.y - view.y) / view.scale });

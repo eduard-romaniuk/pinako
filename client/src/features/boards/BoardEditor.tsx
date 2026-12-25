@@ -1,4 +1,4 @@
-import { Eraser, Pencil, Shapes, Type as TypeIcon, Hand, Minus, MousePointer2, Plus, Redo2, Scan, Undo2, Frame as FrameIcon, ImageDown, Layers, Palette as PaletteIcon } from 'lucide-react';
+import { Eraser, Pencil, Shapes, Type as TypeIcon, Hand, Minus, MousePointer2, Plus, Redo2, Scan, Undo2, Frame as FrameIcon, ImageDown, MoreVertical, Layers, Palette as PaletteIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,8 +13,10 @@ import { invalidateLibrary } from '@/features/items/bulk';
 import { useAccountPref } from '@/lib/accountPrefs';
 import { useDevicePref } from '@/lib/devicePref';
 import { panelsHidden, setPanelsHidden, usePanelsHidden } from '@/lib/panels';
-import { useIsPhone } from '@/lib/device';
-import { MenuButton } from '@/components/ui/PhoneBar';
+import { useIsPhone, useIsTouch } from '@/lib/device';
+import { BarButton, MenuButton } from '@/components/ui/PhoneBar';
+import { thumbSrc } from '@/lib/media';
+import { plural } from '@/lib/format';
 import { Lightbox } from '@/features/items/Lightbox';
 import { filesFromDrop, hasFiles } from '@/features/upload/store';
 import { ADD_PANEL, AddItemsPanel } from './AddItemsPanel';
@@ -125,7 +127,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
   useShortcutContext('board');
   const can = useCan();
   const nav = useNavigate();
-  const editable = can('boards:edit');
+  const canEdit = can('boards:edit');
 
   const [hist, setHist] = useState(() => start(board.doc));
   const doc = hist.present;
@@ -157,10 +159,17 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
   const [drawerWidth, setDrawerWidth] = useDevicePref<number>('pref.boardAddWidth', ADD_PANEL.initial);
   // Tab hides them with the other panels and brings them back as they were.
   const hiddenByTab = usePanelsHidden();
-  const drawerShown = drawer && editable && !hiddenByTab;
-  const layersShown = layers && !hiddenByTab;
   // a frame whose name is being typed on the board
   const [renaming, setRenaming] = useState<string | null>(null);
+  // On a phone boards are for looking at. Not while something is typed: a
+  // keyboard that makes a tablet's window short must not end the typing.
+  const touch = useIsTouch();
+  const phoneView = touch && !docked && !editing && !renaming;
+  const editable = canEdit && !phoneView;
+  /** Nothing can be changed and there is no mouse: fingers only move around, and a tap opens an item. */
+  const viewing = touch && !editable;
+  const drawerShown = drawer && editable && !hiddenByTab;
+  const layersShown = layers && !hiddenByTab && !phoneView;
   // frames waiting for the answer to "delete the contents too?"
   const [deleting, setDeleting] = useState<string[] | null>(null);
   const [lightbox, setLightbox] = useState<{ items: BoardItem[]; start: number } | null>(null);
@@ -192,18 +201,35 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
 
   useEffect(() => saveToolStyle(style), [style]);
   useEffect(preloadBoardFonts, []);
-  const sync = useBoardSync({ board, doc, items, editable, onConflict: reload });
+  const sync = useBoardSync({ board, doc, items, editable: canEdit, onConflict: reload });
 
   // The first view: where you left off, or the whole board.
+  const fitRoom = phoneView ? 16 : undefined;
   useEffect(() => {
     if (view || !size.w) return;
-    setView(fitView(boundsOfAll(doc.elements), size));
-  }, [view, size, doc.elements]);
+    setView(fitView(boundsOfAll(doc.elements), size, fitRoom));
+  }, [view, size, doc.elements, fitRoom]);
   useEffect(() => {
     if (!view) return;
     const t = setTimeout(() => localStorage.setItem(viewKey(board.id), JSON.stringify(view)), 300);
     return () => clearTimeout(t);
   }, [view, board.id]);
+  // Left within that moment (a tap on an item right after a swipe), it is kept too.
+  useEffect(
+    () => () => {
+      if (viewRef.current) localStorage.setItem(viewKey(board.id), JSON.stringify(viewRef.current));
+    },
+    [board.id],
+  );
+
+  // Became a phone's window (split screen): put the tools away.
+  useEffect(() => {
+    if (!phoneView) return;
+    setTool('select');
+    setDrawer(false);
+    setLayers(false);
+    setSelected(new Set());
+  }, [phoneView]);
 
   const edit = useCallback((fn: (d: BoardDoc) => BoardDoc) => setHist((h) => commit(h, fn(h.present))), []);
 
@@ -563,7 +589,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
     [select, size],
   );
 
-  const fit = useCallback((area = boundsOfAll(doc.elements)) => setView(fitView(area, size)), [doc.elements, size]);
+  const fit = useCallback((area = boundsOfAll(doc.elements)) => setView(fitView(area, size, fitRoom)), [doc.elements, size, fitRoom]);
   const zoomTo = useCallback(
     (scale: number) => view && setView(zoomAt(view, { x: size.w / 2, y: size.h / 2 }, scale)),
     [view, size],
@@ -597,7 +623,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
   };
 
   const menuItems = (id: string | null) =>
-    boardMenuItems({ editable, doc, items, view, selected, selection, flags, menu, showMap, colourCtx, nav, edit, onCommit, setPreview, setSelected, setExporting, setExportFrame, setRenaming, setPaletteEdit, patchPalette, pasteSnippets, pasteSpot, menuPoint, selectableIds, zoomTo, fit, toggleMap, startEditing, open, viewLarge, extractPalettes, groupSelected, ungroupSelected, copySelection, duplicateSelected, removeSelected, arrangeSelected, toggleFlag }, id);
+    boardMenuItems({ editable, viewing, phoneView, doc, items, view, selected, selection, flags, menu, showMap, colourCtx, nav, edit, onCommit, setPreview, setSelected, setExporting, setExportFrame, setRenaming, setPaletteEdit, patchPalette, pasteSnippets, pasteSpot, menuPoint, selectableIds, zoomTo, fit, toggleMap, startEditing, open, viewLarge, extractPalettes, groupSelected, ungroupSelected, copySelection, duplicateSelected, removeSelected, arrangeSelected, toggleFlag }, id);
 
   // not drawn: hidden elements, and a text while its words are being typed
   const hiddenIds = useMemo(() => (editing && !editing.isNew ? new Set([...flags.hidden, editing.el.id]) : flags.hidden), [editing, flags.hidden]);
@@ -618,6 +644,23 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
           backgroundSize: `${bgGap}px ${bgGap}px`,
           backgroundPosition: `${view!.x}px ${view!.y}px`,
         };
+
+  const emptyText = editable
+    ? touch
+      ? 'Tap + to add items from the library.'
+      : 'Drop images from your computer, or press + to add items from the library.'
+    : canEdit
+      ? 'Hold an image in the library, tap More and choose Add to board.'
+      : 'Nothing has been added yet.';
+  const menuElement = menu?.id ? doc.elements.find((e) => e.id === menu.id) : undefined;
+  const menuItem = menuElement?.item === undefined ? undefined : items.get(menuElement.item);
+  /** The top of the menu where it is a sheet. */
+  const menuHeader =
+    menu === null || !phoneView
+      ? undefined
+      : menuItem
+        ? { title: menuItem.name ?? `Item #${menuItem.id}`, detail: sync.name, image: thumbSrc(menuItem.thumbnailUrl) }
+        : { title: menuElement?.name ?? sync.name, detail: menuElement ? sync.name : `Board · ${plural(shownCount, 'element')}` };
 
   const STATUS: Record<string, string> = { saved: 'Saved', saving: 'Saving…', dirty: 'Unsaved changes', error: 'Could not save, trying again', readonly: 'View only' };
 
@@ -650,8 +693,21 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
           }}
         />
         <span className={cx(s.status, sync.status === 'error' && s.statusError)} role="status">
-          {STATUS[sync.status]}
+          {STATUS[phoneView && sync.status === 'saved' ? 'readonly' : sync.status]}
         </span>
+        {phoneView && (
+          <BarButton
+            label="Board options"
+            aria-haspopup="menu"
+            onClick={() => {
+              // what was held last is not what this menu is about
+              setSelected(new Set());
+              setMenu({ id: null, at: { x: 0, y: 0 } });
+            }}
+          >
+            <MoreVertical size={22} strokeWidth={1.8} aria-hidden />
+          </BarButton>
+        )}
       </header>
 
       <div className={s.body}>
@@ -705,6 +761,8 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
               panMode={tool === 'hand' || space}
               shift={shift}
               editable={editable}
+              viewing={viewing}
+              onOpen={(id) => items.has(doc.elements.find((e) => e.id === id)?.item ?? -1) && open(id)}
               tool={tool}
               style={style}
               hidden={hiddenIds}
@@ -721,70 +779,76 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
               onContext={(id, at) => {
                 // with a drawing tool there is no menu: its settings are in the panel
                 if (editable && DRAW_TOOLS.has(tool)) return;
-                if (id !== null && flags.locked.has(id)) return setMenu({ id, at });
+                if (id !== null && flags.locked.has(id)) {
+                  // to be unlocked, or (only looked at) opened like any other
+                  if (!editable) select([id], 'set');
+                  return setMenu({ id, at });
+                }
                 if (id === null) setSelected((p) => (p.size ? new Set() : p));
                 setMenu({ id, at });
               }}
             />
           )}
 
-          <div className={s.toolbar} role="toolbar" aria-label="Board tools" aria-orientation="vertical">
-            <Tooltip label={withKey('Select', 'board.select')} align="right">
-              <IconButton label="Select" nativeTitle={false} bare className={cx(tool === 'select' && s.toolOn)} aria-pressed={tool === 'select'} onClick={() => setTool('select')}>
-                <MousePointer2 size={17} aria-hidden />
-              </IconButton>
-            </Tooltip>
-            <Tooltip label="Hand (H, or hold Space)" align="right">
-              <IconButton label="Hand" nativeTitle={false} bare className={cx(tool === 'hand' && s.toolOn)} aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}>
-                <Hand size={17} aria-hidden />
-              </IconButton>
-            </Tooltip>
-            {editable && (
-              <>
-                <span className={s.sep} />
-                {DRAWING_TOOLS.map(({ tool: t, also, label, key, icon: Icon }) => (
-                  <Tooltip key={t} label={withKey(label, key)} align="right">
-                    <IconButton
-                      label={label}
-                      nativeTitle={false}
-                      bare
-                      className={cx((tool === t || tool === also) && s.toolOn)}
-                      aria-pressed={tool === t || tool === also}
-                      onClick={() => {
-                        setSticky(false);
-                        setDrawer(false);
-                        setTool(t);
-                      }}
-                      onDoubleClick={() => {
-                        setSticky(true);
-                        setTool(t);
-                      }}
-                    >
-                      <Icon size={17} aria-hidden />
-                    </IconButton>
-                  </Tooltip>
-                ))}
-              </>
-            )}
-            <span className={s.sep} />
-            {editable && (
-              <Tooltip label="Add items from the library" align="right">
-                <IconButton label="Add items" nativeTitle={false} bare className={cx(drawerShown && s.toolOn)} aria-pressed={drawerShown} onClick={toggleDrawer}>
-                  <Plus size={17} aria-hidden />
+          {!phoneView && (
+            <div className={s.toolbar} role="toolbar" aria-label="Board tools" aria-orientation="vertical">
+              <Tooltip label={withKey('Select', 'board.select')} align="right">
+                <IconButton label="Select" nativeTitle={false} bare className={cx(tool === 'select' && s.toolOn)} aria-pressed={tool === 'select'} onClick={() => setTool('select')}>
+                  <MousePointer2 size={17} aria-hidden />
                 </IconButton>
               </Tooltip>
-            )}
-            <Tooltip label={withKey('Layers', 'board.layers')} align="right">
-              <IconButton label="Layers" nativeTitle={false} bare className={cx(layersShown && s.toolOn)} aria-pressed={layersShown} onClick={toggleLayers}>
-                <Layers size={17} aria-hidden />
-              </IconButton>
-            </Tooltip>
-            <Tooltip label="Export (Ctrl Shift E)" align="right">
-              <IconButton label="Export" nativeTitle={false} bare className={cx(exporting && s.toolOn)} aria-pressed={exporting} onClick={() => setExporting(true)}>
-                <ImageDown size={17} aria-hidden />
-              </IconButton>
-            </Tooltip>
-          </div>
+              <Tooltip label="Hand (H, or hold Space)" align="right">
+                <IconButton label="Hand" nativeTitle={false} bare className={cx(tool === 'hand' && s.toolOn)} aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}>
+                  <Hand size={17} aria-hidden />
+                </IconButton>
+              </Tooltip>
+              {editable && (
+                <>
+                  <span className={s.sep} />
+                  {DRAWING_TOOLS.map(({ tool: t, also, label, key, icon: Icon }) => (
+                    <Tooltip key={t} label={withKey(label, key)} align="right">
+                      <IconButton
+                        label={label}
+                        nativeTitle={false}
+                        bare
+                        className={cx((tool === t || tool === also) && s.toolOn)}
+                        aria-pressed={tool === t || tool === also}
+                        onClick={() => {
+                          setSticky(false);
+                          setDrawer(false);
+                          setTool(t);
+                        }}
+                        onDoubleClick={() => {
+                          setSticky(true);
+                          setTool(t);
+                        }}
+                      >
+                        <Icon size={17} aria-hidden />
+                      </IconButton>
+                    </Tooltip>
+                  ))}
+                </>
+              )}
+              <span className={s.sep} />
+              {editable && (
+                <Tooltip label="Add items from the library" align="right">
+                  <IconButton label="Add items" nativeTitle={false} bare className={cx(drawerShown && s.toolOn)} aria-pressed={drawerShown} onClick={toggleDrawer}>
+                    <Plus size={17} aria-hidden />
+                  </IconButton>
+                </Tooltip>
+              )}
+              <Tooltip label={withKey('Layers', 'board.layers')} align="right">
+                <IconButton label="Layers" nativeTitle={false} bare className={cx(layersShown && s.toolOn)} aria-pressed={layersShown} onClick={toggleLayers}>
+                  <Layers size={17} aria-hidden />
+                </IconButton>
+              </Tooltip>
+              <Tooltip label="Export (Ctrl Shift E)" align="right">
+                <IconButton label="Export" nativeTitle={false} bare className={cx(exporting && s.toolOn)} aria-pressed={exporting} onClick={() => setExporting(true)}>
+                  <ImageDown size={17} aria-hidden />
+                </IconButton>
+              </Tooltip>
+            </div>
+          )}
 
           {editable && DRAW_TOOLS.has(tool) && tool !== 'frame' && tool !== 'palette' && (
             <ToolPanel
@@ -804,7 +868,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
           {!docked && layersPanel}
           {!docked && drawerPanel}
 
-          {showMap && view && size.w > 0 && doc.elements.length > 0 && (
+          {showMap && view && size.w > (touch ? 560 : 0) && doc.elements.length > 0 && (
             <div className={s.minimap}>
               <Minimap doc={minimapDoc} view={view} viewport={size} onView={setView} />
             </div>
@@ -823,13 +887,17 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
                   <span className={s.sepH} />
                 </>
               )}
-              <IconButton label="Zoom out (Ctrl −)" bare size="sm" onClick={() => view && zoomTo(stepZoom(view.scale, -1))}>
-                <Minus size={15} aria-hidden />
-              </IconButton>
+              {!phoneView && (
+                <IconButton label="Zoom out (Ctrl −)" bare size="sm" onClick={() => view && zoomTo(stepZoom(view.scale, -1))}>
+                  <Minus size={15} aria-hidden />
+                </IconButton>
+              )}
               <span className={s.zoom}>{view ? Math.round(view.scale * 100) : 100}%</span>
-              <IconButton label="Zoom in (Ctrl =)" bare size="sm" onClick={() => view && zoomTo(stepZoom(view.scale, 1))}>
-                <Plus size={15} aria-hidden />
-              </IconButton>
+              {!phoneView && (
+                <IconButton label="Zoom in (Ctrl =)" bare size="sm" onClick={() => view && zoomTo(stepZoom(view.scale, 1))}>
+                  <Plus size={15} aria-hidden />
+                </IconButton>
+              )}
               <span className={s.sepH} />
               <IconButton label={withKey('Fit to screen', 'board.fit')} bare size="sm" onClick={() => fit()}>
                 <Scan size={15} aria-hidden />
@@ -839,7 +907,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
             {size.w >= 600 && (
               <span className={s.count}>
                 {shownCount.toLocaleString('en-US')} {shownCount === 1 ? 'element' : 'elements'}
-                {selected.size > 0 && ` · ${selected.size} selected`}
+                {selected.size > 0 && !viewing && ` · ${selected.size} selected`}
               </span>
             )}
           </div>
@@ -865,12 +933,12 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
               />
             );
           })()}
-          {editing && view && <TextEditor key={editing.el.id} el={editing.el} view={view} onDone={finishEditing} />}
+          {editing && view && <TextEditor key={editing.el.id} el={editing.el} view={view} onDone={finishEditing} onLift={(dy) => setView((v) => v && { ...v, y: v.y - dy })} />}
 
           {doc.elements.length === 0 && !editing && (
             <div className={s.empty}>
               <strong>Empty board</strong>
-              <span>{editable ? 'Drop images from your computer, or press + to add items from the library.' : 'Nothing has been added yet.'}</span>
+              <span>{emptyText}</span>
             </div>
           )}
         </div>
@@ -941,7 +1009,7 @@ function BoardEditor({ board, reload }: { board: Board; reload: () => void }) {
             </div>
           );
         })()}
-      {menu && <ContextMenu label={menu.id === null ? "Board" : "Board element"} at={menu.at} items={menuItems(menu.id)} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu label={menu.id === null ? "Board" : "Board element"} header={menuHeader} at={menu.at} items={menuItems(menu.id)} onClose={() => setMenu(null)} />}
     </div>
   );
 }
