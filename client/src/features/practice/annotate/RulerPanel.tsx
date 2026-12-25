@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Button, Segmented, Switch } from '@/components/ui';
 import { ColorPicker } from '@/components/ui/ColorPicker';
 import { Popover } from '@/components/ui/Popover';
+import { useIsTouch } from '@/lib/device';
 import { COLOURS, type Graduation, type RulerStyle } from './annotate';
 import t from '../tools/Tools.module.css';
 import s from './Annotate.module.css';
@@ -76,6 +77,7 @@ export function RulerPanel({
   onRemove?: () => void;
   onClose: () => void;
 }) {
+  const touch = useIsTouch();
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<CSSProperties>({ visibility: 'hidden' });
   const [colourOpen, setColourOpen] = useState(false);
@@ -192,7 +194,7 @@ export function RulerPanel({
           )}
         </div>
       )}
-      {!onReset && <p className={t.hint}>New rulers start with these, in the pen’s colour and stroke. Right-click a ruler to change only that one.</p>}
+      {!onReset && <p className={t.hint}>New rulers start with these, in the pen’s colour and stroke. {touch ? 'Hold' : 'Right-click'} a ruler to change only that one.</p>}
     </div>
   );
 }

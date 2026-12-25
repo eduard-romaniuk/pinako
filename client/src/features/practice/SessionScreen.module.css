@@ -393,7 +393,11 @@
     padding: 12px;
   }
   :global([data-phone]) .rail {
-    width: 260px;
+    width: 280px;
+    box-sizing: border-box;
+  }
+  :global([data-phone]) .rail .clock {
+    font-size: 34px;
   }
   :global([data-phone]) .stageWide {
     padding: 12px 176px 84px;
@@ -409,4 +413,13 @@
 }
 :global([data-touch]) .control {
   height: 44px;
+}
+:global([data-touch]) .showRail::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 -24px;
+}
+/* holding Peek must not turn into a scroll */
+.drawCard button {
+  touch-action: none;
 }

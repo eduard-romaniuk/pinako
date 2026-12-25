@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { cx } from '@/components/ui';
+import { byFinger } from '@/lib/longPress';
 import { segmentDistance } from '@/lib/segment';
 import {
   atLength,
@@ -47,6 +48,8 @@ export function AnnotateLayer({ annotate, img, natural, shown }: { annotate: Ann
   const [draft, setDraft] = useState<Draft | null>(null);
   /** Counts label drags, so each is its own undo step. */
   const drags = useRef(0);
+  /** The press that draws now, and how to take it back. */
+  const press = useRef<{ type: string; cancel: () => void } | null>(null);
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   /** Image pixels per screen pixel. */
   const k = natural.width / shown.width;
@@ -80,6 +83,11 @@ export function AnnotateLayer({ annotate, img, natural, shown }: { annotate: Ann
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    // A pen goes before the hand that rests on the screen, whichever came first.
+    if (press.current?.type === 'pen' && e.pointerType === 'touch') return;
+    // A second finger takes back what the first has begun.
+    press.current?.cancel();
+    if (e.pointerType === 'touch' && !e.isPrimary) return;
     annotate.setMenu(null);
     annotate.setRulerPanel(null);
     const el = e.currentTarget;
@@ -102,6 +110,7 @@ export function AnnotateLayer({ annotate, img, natural, shown }: { annotate: Ann
     setDraft(current);
     el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       const [mx, my] = toImage(ev, box);
       if (isFreehand(tool)) {
         const n = current.points.length;
@@ -121,11 +130,17 @@ export function AnnotateLayer({ annotate, img, natural, shown }: { annotate: Ann
       }
       setDraft(current);
     };
-    const up = () => {
+    const cancel = () => {
+      press.current = null;
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
       setDraft(null);
+    };
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      cancel();
+      if (ev.type === 'pointercancel') return;
       const [ax = 0, ay = 0, bx = 0, by = 0] = current.points;
       // a click with a shape tool draws nothing; a click with the pencil is a dot
       if (tool === 'protractor') return annotate.add({ ...current, tool: 'measure' });
@@ -136,6 +151,7 @@ export function AnnotateLayer({ annotate, img, natural, shown }: { annotate: Ann
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    press.current = { type: e.pointerType, cancel };
   };
 
   const sx = shown.width / natural.width;
@@ -154,9 +170,12 @@ export function AnnotateLayer({ annotate, img, natural, shown }: { annotate: Ann
     for (const { m, r } of parts) {
       if (m.id === 0) continue;
       const d = segmentDistance(px, py, r.line[0]!, r.line[1]!, r.line[2]!, r.line[3]!);
-      if (d <= 10 && (!best || d < best.d)) best = { id: m.id, d };
+      if (d <= (byFinger() ? 22 : 10) && (!best || d < best.d)) best = { id: m.id, d };
     }
-    if (best) annotate.setRulerPanel({ id: best.id, x: e.clientX + 12, y: e.clientY });
+    if (!best) return;
+    // the finger that held did not mean to draw
+    press.current?.cancel();
+    annotate.setRulerPanel({ id: best.id, x: e.clientX + 12, y: e.clientY });
   };
   const open = annotate.rulerPanel;
   const openMark = typeof open?.id === 'number' ? drawing.marks.find((m) => m.id === open.id) : undefined;

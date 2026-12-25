@@ -299,7 +299,7 @@ export function PracticePage() {
                     <Switch checked={memory.compare} onChange={(compare) => updateMemory({ compare })} /> Show the image again after drawing
                   </label>
                   <label className={s.switchRow}>
-                    <Switch checked={memory.peek} onChange={(peek) => updateMemory({ peek })} /> Allow peeking <span className={s.muted}>(hold Q while drawing)</span>
+                    <Switch checked={memory.peek} onChange={(peek) => updateMemory({ peek })} /> Allow peeking <span className={cx(s.muted, 'key-hint')}>(hold Q while drawing)</span>
                   </label>
                 </>
               )}

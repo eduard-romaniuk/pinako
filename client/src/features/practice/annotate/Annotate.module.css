@@ -258,3 +258,21 @@
   width: 44px;
   height: 44px;
 }
+:global([data-touch]) .unitPill {
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+}
+:global([data-touch]) :is(.unitPill button, .rulerClose, .colourSquareSm) {
+  position: relative;
+}
+:global([data-touch]) :is(.unitPill button, .rulerClose, .colourSquareSm)::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+:global([data-touch]) :is(.rulerRow, .check) {
+  min-height: 44px;
+}
+:global([data-touch]) .proportions {
+  gap: 0;
+}

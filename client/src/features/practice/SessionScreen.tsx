@@ -19,8 +19,11 @@ import { createPortal } from 'react-dom';
 import { Button, cx, IconButton, Kbd } from '@/components/ui';
 import { toast } from '@/components/ui/Toast';
 import { useAccountPref } from '@/lib/accountPrefs';
-import { useIsTouch } from '@/lib/device';
+import { useBackCloses } from '@/lib/backCloses';
+import { useIsPhone, useIsTouch } from '@/lib/device';
+import { byFinger } from '@/lib/longPress';
 import { mediaUrl } from '@/lib/media';
+import { useWakeLock } from '@/lib/wakeLock';
 import { AnnotateLayer } from './annotate/AnnotateLayer';
 import { AnnotateRail } from './annotate/AnnotateRail';
 import { exportAnnotated } from './annotate/exportPng';
@@ -102,6 +105,7 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
   const [confirming, setConfirming] = useState<{ wasPaused: boolean; drawn: boolean } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const touch = useIsTouch();
+  const phone = useIsPhone();
   const poses = useMemo(() => slots.filter((x) => x.kind === 'pose').length, [slots]);
   const slot = slots[state.index];
   const left = remaining(state, slots);
@@ -140,7 +144,9 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
 
   // Annotating: over the image of a pose (not while drawing from memory, where it is hidden).
   const image = slot?.kind === 'pose' ? images[slot.pose] : null;
-  const canAnnotate = !!image && !(memory && phase === 'draw');
+  // A phone has no room to draw on.
+  const annotates = !(touch && phone);
+  const canAnnotate = annotates && !!image && !(memory && phase === 'draw');
   const [annotating, setAnnotating] = useState(false);
   const annotate = useAnnotate(annotating && canAnnotate);
   useShortcutContext('practice');
@@ -265,6 +271,13 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
     setConfirming(null);
   };
 
+  // Nobody touches the screen while drawing, so it would turn off mid-pose.
+  useWakeLock(touch && !state.paused);
+  // Back asks before it ends the session, and first closes what lies over it.
+  useBackCloses(touch && !confirming && !annotate.open, askStop);
+  useBackCloses(touch && annotate.open && !confirming, closeAnnotate);
+  useBackCloses(touch && !!confirming, keepGoing);
+
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     const t = e.target as HTMLElement | null;
@@ -369,7 +382,14 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
 
   return createPortal(
     <div ref={root} className={s.root} role="dialog" aria-modal="true" aria-label="Drawing practice">
-      <div className={cx(s.stage, railHidden && s.stageWide)}>
+      <div
+        className={cx(s.stage, railHidden && s.stageWide)}
+        onClick={(e) => {
+          // a tap on the image hides the tools, and another brings them back
+          if (!byFinger() || annotate.open || (e.target as Element).closest('button, [data-practice-guide]')) return;
+          setRailHidden(!railHidden);
+        }}
+      >
         {memory ? (
           <MemoryProgress memory={memory} draw={slot.seconds} phase={phase} progress={progress} warn={warn} />
         ) : (
@@ -492,7 +512,7 @@ export function SessionScreen({ run, onEnd, onLeave }: { run: SessionRun; onEnd:
           {where}
           <div className={s.controls}>{transport}</div>
           <ToolRail tools={tools} />
-          <AnnotateRail annotate={annotate} available={canAnnotate} onToggle={() => (annotate.open ? closeAnnotate() : openAnnotate())} onExport={exportPng} />
+          {annotates && <AnnotateRail annotate={annotate} available={canAnnotate} onToggle={() => (annotate.open ? closeAnnotate() : openAnnotate())} onExport={exportPng} />}
           <div className={s.railEnd}>
             <Button className={s.stop} icon={<Square size={11} fill="currentColor" aria-hidden />} onClick={askStop}>
               Stop session
