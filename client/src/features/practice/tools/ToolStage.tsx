@@ -96,12 +96,14 @@ function Guides({ guides, onMove, size }: { guides: Guide[]; onMove: (id: number
     const up = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       setDrag(null);
-      onMove(g.id, dropGuide(where(ev)));
+      if (ev.type === 'pointerup') onMove(g.id, dropGuide(where(ev)));
     };
     setDrag({ id: g.id, at: g.at });
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
   return (
     <svg className={s.guides} width={size.width} height={size.height} aria-hidden>
